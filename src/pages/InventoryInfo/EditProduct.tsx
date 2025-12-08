@@ -7,6 +7,7 @@ import 'react-toastify/dist/ReactToastify.css';
 import { Upload, X } from 'lucide-react';
 import { useEditProduct } from "../../hooks/useEditProduct";
 import ScrollToTopButton from "../../components/ScrollToTopButton";
+import Button from "../../components/ui/Button";
 
 const EditProduct: React.FC = () => {
   const {
@@ -20,6 +21,9 @@ const EditProduct: React.FC = () => {
     variants,
     handleChange,
     handleSelectChange,
+    handleAddCategory,
+    setNewCategory,
+    newCategory,
     handleImageChange,
     handleRemoveImage,
     handleVariantChange,
@@ -97,6 +101,23 @@ const EditProduct: React.FC = () => {
                       className="w-full"
                       minWidth="w-full"
                     />
+                    <div className="mt-2 flex gap-2 items-center">
+                      <input
+                        type="text"
+                        value={newCategory}
+                        onChange={(e) => setNewCategory(e.target.value)}
+                        placeholder="Add new category"
+                        className="flex-1 px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                      />
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        onClick={handleAddCategory}
+                      >
+                        Add
+                      </Button>
+                    </div>
                   </div>
 
                   {/* SKU */}

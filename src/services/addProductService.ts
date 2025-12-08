@@ -32,6 +32,8 @@ export interface ProductResponse {
   image_url?: string;
 }
 
+const CATEGORY_KEY = 'customCategories';
+
 class AddProductService {
   /**
    * Create a new product
@@ -82,7 +84,7 @@ class AddProductService {
   }
 
   /**
-   * Get measurement units
+    * Get measurement units
    */
   getMeasurementUnits(): string[] {
     return [
@@ -95,15 +97,34 @@ class AddProductService {
   }
 
   /**
-   * Get product categories
+   * Get product categories (from local storage so admin additions persist locally)
    */
   getCategories(): string[] {
-    return [
-      'Lumber', 'Fencing Materials', 'Tools', 'Electrical',
-      'Plumbing', 'Concrete', 'Roofing', 'Paint', 'Metal Products',
-      'Safety', 'Aggregates', 'Cementitious Products', 'Hardware', 
-      'Finishing Material', 'Other'
-    ].sort();
+    if (typeof window === 'undefined') return [];
+    try {
+      const stored = localStorage.getItem(CATEGORY_KEY);
+      const parsed = stored ? JSON.parse(stored) : [];
+      return Array.isArray(parsed) ? parsed.sort() : [];
+    } catch (err) {
+      console.warn('Failed to read categories from storage', err);
+      return [];
+    }
+  }
+
+  /**
+   * Add a new category and persist it locally
+   */
+  addCategory(name: string): string[] {
+    if (typeof window === 'undefined') return [];
+    const trimmed = name.trim();
+    if (!trimmed) return this.getCategories();
+    const current = this.getCategories();
+    if (!current.includes(trimmed)) {
+      const updated = [...current, trimmed].sort();
+      localStorage.setItem(CATEGORY_KEY, JSON.stringify(updated));
+      return updated;
+    }
+    return current;
   }
 }
 

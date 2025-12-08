@@ -9,15 +9,15 @@ import PageLayout from "../../components/PageLayout";
 // Components
 import ProductTableRow from "../../components/Inventory/ProductTableRow";
 import ProductCard from "../../components/Inventory/ProductCard";
-import SearchFilterBar from "../../components/Inventory/SearchFilterBar";
+import { Search, Filter, ArrowUpDown, Archive, ArchiveRestore } from "lucide-react";
+import FilterDropdown from "../../components/FilterDropdown";
 import ImageModal from "../../components/Inventory/ImageModal";
 import Pagination from "../../components/Inventory/Pagination";
 import ScrollToTopButton from "../../components/ScrollToTopButton";
 import StatsCards from "../../components/Inventory/StatsCards";
+import Button from "../../components/ui/Button";
 // Custom Hook
-import { useInventory } from "../../hooks/useInventory";
-
-const Inventory: React.FC = () => {
+import { useInventory } from "../../hooks/useInventory";const Inventory: React.FC = () => {
   const {
     // Computed values
     visibleItems,
@@ -72,12 +72,14 @@ const Inventory: React.FC = () => {
       <div className="container-fluid">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-4">
             <Breadcrumb title="Inventory" links={[{ text: "Dashboard", link: "/dashboard" }]} active="Stock Management" />
-            <Link 
-              to="/inventory/addproduct" 
-              className="bg-sky-500/100 hover:bg-sky-700 text-white px-5 py-3 rounded-xl font-bold shadow-sm shadow-blue-200 transition-all active:scale-[0.98] flex items-center gap-2"
-            >
-              <FaTools className="w-4 h-4" />
-              Add Product
+            <Link to="/inventory/addproduct">
+              <Button 
+                variant="primary" 
+                className="shadow-blue-200"
+                icon={<FaTools className="w-6 h-8" />}
+              >
+                Add Product
+              </Button>
             </Link>
           </div>
 
@@ -89,61 +91,103 @@ const Inventory: React.FC = () => {
             totalValue={totalValue}
           />
 
-          {/* Search and Filter Bar */}
-          <SearchFilterBar
-            searchTerm={searchTerm}
-            selectedCategory={selectedCategory}
-            categories={categories}
-            sortBy={sortBy}
-            sortOrder={sortOrder}
-            showHidden={showHidden}
-            onSearchChange={setSearchTerm}
-            onCategoryChange={setSelectedCategory}
-            onSortToggle={handleSortToggle}
-            onShowHiddenToggle={() => setShowHidden(prev => !prev)}
-          />
-
           {/* Products Content */}
           <div className="flex flex-col gap-4">
             <div className="flex-1">
-              {/* Results Header */}
-              <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4 mb-4 flex items-center justify-between">
-                <div className="text-slate-500 text-lg font-medium">
-                  <span className="font-extrabold text-blue-600 text-xl mr-2">{totalProducts}</span>
-                  products found
-                </div>
-                <div className="flex items-center gap-3">
-                  <div className="text-sm text-gray-500">
-                    Page {currentPage} of {totalPages || 1}
+              {/* Results Header with controls */}
+              <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4 mb-4 flex flex-col gap-3">
+                <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3">
+                  <div className="text-slate-500 text-lg font-medium flex items-center gap-3">
+                    <span className="font-extrabold text-blue-600 text-xl mr-1">{totalProducts}</span>
+                    products found
+                    <span className="text-sm text-gray-500">Page {currentPage} of {totalPages || 1}</span>
                   </div>
-                  {/* View Mode Toggle */}
-                  <div className="flex gap-1 border border-gray-300 rounded-lg p-1 bg-gray-50">
+
+                  <div className="flex flex-wrap items-center justify-end gap-3 w-full lg:w-auto">
+                    <div className="relative w-full lg:w-64">
+                      <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                        <Search className="h-4 w-4 text-slate-400" />
+                      </div>
+                      <input
+                        type="text"
+                        placeholder="Search products..."
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                        className="block w-full pl-9 pr-3 py-2 rounded-lg leading-5 bg-slate-50 text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm transition-all duration-200"
+                      />
+                    </div>
+
+                    <div className="min-w-[170px]">
+                      <FilterDropdown
+                        value={selectedCategory}
+                        onChange={setSelectedCategory}
+                        options={categories.map((category) => ({
+                          value: category,
+                          label: category === "All" ? "All Categories" : category
+                        }))}
+                        icon={<Filter className="h-4 w-4 text-slate-500" />}
+                        className="w-full"
+                        minWidth="w-48"
+                      />
+                    </div>
+
                     <button
-                      onClick={() => setViewMode("grid")}
-                      className={`px-3 py-1.5 rounded text-sm font-medium transition-all ${
-                        viewMode === "grid" 
-                          ? 'bg-blue-600 text-white shadow-sm' 
-                          : 'text-gray-600 hover:bg-white hover:text-gray-900'
+                      onClick={handleSortToggle}
+                      className={`flex items-center justify-center gap-2 px-3 py-2 text-sm font-medium rounded-lg transition-all duration-200 border ${
+                        sortBy === "quantity"
+                          ? 'bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100'
+                          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50 hover:border-slate-300'
                       }`}
-                      title="Grid View"
                     >
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
-                      </svg>
+                      <ArrowUpDown className={`w-4 h-4 transition-transform duration-200 ${sortOrder === "desc" ? "rotate-180" : ""}`} />
+                      <span>{sortBy === "name" ? "Name" : "Stock Level"}</span>
                     </button>
+
                     <button
-                      onClick={() => setViewMode("table")}
-                      className={`px-3 py-1.5 rounded text-sm font-medium transition-all ${
-                        viewMode === "table" 
-                          ? 'bg-blue-600 text-white shadow-sm' 
-                          : 'text-gray-600 hover:bg-white hover:text-gray-900'
+                      onClick={() => setShowHidden(prev => !prev)}
+                      className={`flex items-center justify-center gap-2 px-3 py-2 text-sm font-medium rounded-lg transition-all duration-200 border ${
+                        showHidden
+                          ? 'bg-slate-800 text-white border-slate-800 hover:bg-slate-700'
+                          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50 hover:border-slate-300'
                       }`}
-                      title="Table View"
                     >
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
-                      </svg>
+                      {showHidden ? <ArchiveRestore className="w-4 h-4" /> : <Archive className="w-4 h-4" />}
+                      <span>{showHidden ? "Archived" : "Active"}</span>
                     </button>
+
+                    {/* View Mode Toggle */}
+                    <div className="flex gap-1 border border-gray-300 rounded-lg p-1 bg-gray-50">
+                      <Button
+                        onClick={() => setViewMode("grid")}
+                        variant={viewMode === "grid" ? "primary" : "ghost"}
+                        size="sm"
+                        className={`px-3 py-1.5 rounded text-sm font-medium transition-all ${
+                          viewMode === "grid" 
+                            ? 'shadow-sm' 
+                            : 'text-gray-600 hover:bg-white hover:text-gray-900'
+                        }`}
+                        title="Grid View"
+                      >
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+                        </svg>
+                      </Button>
+                      <Button
+                        onClick={() => setViewMode("table")}
+                        variant={viewMode === "table" ? "primary" : "ghost"}
+                        size="sm"
+                        className={`px-3 py-1.5 rounded text-sm font-medium transition-all ${
+                          viewMode === "table" 
+                            ? 'shadow-sm' 
+                            : 'text-gray-600 hover:bg-white hover:text-gray-900'
+                        }`}
+                        title="Table View"
+                      >
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                        </svg>
+                      </Button>
+                    </div>
                   </div>
                 </div>
               </div>

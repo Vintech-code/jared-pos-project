@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { memo, useEffect, useRef, useState, type ReactNode } from "react";
 import PageLayout from "../components/PageLayout";
 import { AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
 import { 
@@ -10,8 +10,10 @@ import Breadcrumb from "../components/breadcrumbs";
 import { Link, useNavigate } from 'react-router-dom';
 import API from "../api";
 import ScrollToTopButton from "../components/ScrollToTopButton";
-import AdvancedDateRangePicker from "../components/AdvancedDateRangePicker";
+import AdvancedDateRangePicker from "../components/ui/AdvancedDateRangePicker";
 import FilterDropdown from "../components/FilterDropdown";
+import Button from "../components/ui/Button";
+import statscardBg from '../assets/statscard.png';
 
 // Type definitions
 interface DashboardData {
@@ -67,6 +69,13 @@ interface DashboardData {
     category?: string;
     current_stock?: number;
   }>;
+  top_categories: Array<{
+    name: string;
+    revenue: number;
+    quantity: number;
+    orders: number;
+    share: number;
+  }>;
   low_stock_alerts: Array<any>;
   sales_chart: any[];
   category_distribution: any[];
@@ -77,30 +86,39 @@ const Dashboard = () => {
   const [loading, setLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [dashboardData, setDashboardData] = useState<DashboardData | null>(null);
+  const [rawData, setRawData] = useState<{ customers: any[]; products: any[]; damaged: any[] } | null>(null);
   const [lastUpdated, setLastUpdated] = useState<string>('');
   const [startDate, setStartDate] = useState<Date | null>(null);
   const [endDate, setEndDate] = useState<Date | null>(null);
   const [salesPeriod, setSalesPeriod] = useState<string>('7days');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
+  const isFetchingRef = useRef(false);
   const navigate = useNavigate();
 
   // Initial load and dashboardUpdate listener
   useEffect(() => {
-    fetchDashboardData();
-    const handler = () => fetchDashboardData();
+    fetchDashboardData(true);
+    const handler = () => fetchDashboardData(true);
     window.addEventListener('dashboardUpdate', handler as EventListener);
     return () => window.removeEventListener('dashboardUpdate', handler as EventListener);
   }, []);
 
   // Recalculate when salesPeriod changes
   useEffect(() => {
-    if (dashboardData) {
-      fetchDashboardData();
+    if (rawData) {
+      recalculateDashboard(rawData);
     }
-  }, [salesPeriod]);
+  }, [salesPeriod, startDate, endDate]);
 
-  const fetchDashboardData = async () => {
+  const fetchDashboardData = async (force = false) => {
+    // Avoid duplicate inflight fetches and unnecessary re-fetches
+    if (!force && rawData) {
+      recalculateDashboard(rawData);
+      return;
+    }
+    if (isFetchingRef.current) return;
     try {
+      isFetchingRef.current = true;
       setIsRefreshing(true);
       // Fetch data from existing endpoints
       const [customersRes, productsRes, damagedRes] = await Promise.all([
@@ -113,6 +131,9 @@ const Dashboard = () => {
       const products = productsRes.data || [];
       const damagedProducts = damagedRes.data || [];
 
+      const nextRaw = { customers, products, damaged: damagedProducts };
+      setRawData(nextRaw);
+
       // Calculate dashboard metrics from existing data
       const calculatedData = calculateDashboardMetrics(customers, products, damagedProducts);
       setDashboardData(calculatedData);
@@ -124,7 +145,14 @@ const Dashboard = () => {
     } finally {
       setLoading(false);
       setIsRefreshing(false);
+      isFetchingRef.current = false;
     }
+  };
+
+  const recalculateDashboard = (data: { customers: any[]; products: any[]; damaged: any[] }) => {
+    const recalculated = calculateDashboardMetrics(data.customers, data.products, data.damaged);
+    setDashboardData(recalculated);
+    setLastUpdated((prev) => prev || new Date().toLocaleTimeString());
   };
 
   const calculateDashboardMetrics = (customers: any[], products: any[], damagedProducts: any[]): DashboardData => {
@@ -135,6 +163,14 @@ const Dashboard = () => {
     const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
     const lastMonthStart = new Date(today.getFullYear(), today.getMonth() - 1, 1);
     const lastMonthEnd = new Date(today.getFullYear(), today.getMonth(), 0);
+
+    // Format dates in local time to avoid timezone shifts when comparing YYYY-MM-DD strings
+    const formatLocalDate = (date: Date) => {
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, '0');
+      const day = String(date.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    };
 
     // Filter customers by date range if set
     let filteredCustomers = customers;
@@ -161,6 +197,7 @@ const Dashboard = () => {
     let todayOrders = 0;
     let monthOrders = 0;
     const productSalesMap = new Map();
+    const categorySalesMap = new Map();
 
     filteredCustomers.forEach((customer: any) => {
       const customerProducts = typeof customer.products === 'string' 
@@ -176,6 +213,15 @@ const Dashboard = () => {
         const revenue = quantity * unitPrice;
 
         totalSales += revenue;
+
+        const categoryKey = product?.category || 'Uncategorized';
+        if (!categorySalesMap.has(categoryKey)) {
+          categorySalesMap.set(categoryKey, { revenue: 0, quantity: 0, orders: 0 });
+        }
+        const categoryEntry = categorySalesMap.get(categoryKey);
+        categoryEntry.revenue += revenue;
+        categoryEntry.quantity += quantity;
+        categoryEntry.orders += 1;
 
         const isSameDay = (d1: Date, d2: Date) => 
           d1.getFullYear() === d2.getFullYear() &&
@@ -284,6 +330,17 @@ const Dashboard = () => {
       .sort((a, b) => b.revenue - a.revenue)
       .slice(0, 5)
       .map((p, i) => ({ ...p, rank: i + 1 }));
+
+    const topCategories = Array.from(categorySalesMap.entries())
+      .map(([name, data]: [string, any]) => ({
+        name,
+        revenue: Math.round(data.revenue * 100) / 100,
+        quantity: Math.round(data.quantity * 100) / 100,
+        orders: data.orders,
+        share: totalSales > 0 ? Math.round((data.revenue / totalSales) * 1000) / 10 : 0
+      }))
+      .sort((a, b) => b.revenue - a.revenue)
+      .slice(0, 5);
 
     // Get low stock alerts
     const lowStockAlerts = products
@@ -440,13 +497,13 @@ const Dashboard = () => {
       // Group by day
       const currentDate = new Date(startPeriod);
       while (currentDate <= endPeriod) {
-        const dateStr = currentDate.toISOString().split('T')[0];
+        const dateStr = formatLocalDate(currentDate);
         let daySales = 0;
         let dayOrders = 0;
 
         filteredCustomers.forEach((customer: any) => {
           const purchaseDate = new Date(customer.purchase_date);
-          if (purchaseDate.toISOString().split('T')[0] === dateStr) {
+          if (formatLocalDate(purchaseDate) === dateStr) {
             const customerProducts = typeof customer.products === 'string' 
               ? JSON.parse(customer.products) 
               : customer.products || [];
@@ -531,6 +588,7 @@ const Dashboard = () => {
       },
       recent_transactions: recentTransactions,
       top_products: topProducts,
+      top_categories: topCategories,
       low_stock_alerts: lowStockAlerts,
       sales_chart: salesChart,
       category_distribution: categoryDistribution
@@ -586,16 +644,68 @@ const Dashboard = () => {
     },
     recent_transactions: [],
     top_products: [],
+    top_categories: [],
     low_stock_alerts: [],
     sales_chart: [],
     category_distribution: []
   });
 
+  const SkeletonBlock = ({ height }: { height: string }) => (
+    <div className="bg-slate-100 animate-pulse rounded-2xl" style={{ height }}></div>
+  );
+
+  type KpiCardProps = {
+    title: string;
+    value: string | number;
+    icon: ReactNode;
+    iconBg: string;
+    footer?: ReactNode;
+    progress?: number;
+  };
+
+  const KpiCard = memo(({ title, value, icon, iconBg, footer, progress }: KpiCardProps) => (
+    <div className="relative bg-white rounded-2xl shadow-md p-6 flex flex-col items-start justify-between min-h-[170px]">
+      <div className="absolute inset-0 rounded-2xl pointer-events-none overflow-hidden">
+        <img src={statscardBg} alt="" className="h-full w-full object-cover opacity-50" />
+      </div>
+      <div className="relative z-10 w-full">
+        <div className="flex justify-between items-start mb-2">
+          <div>
+            <p className="text-slate-500 text-sm font-medium">{title}</p>
+            <h3 className="text-3xl font-bold text-gray-900 mt-1">{value}</h3>
+          </div>
+          <div className={`p-3 rounded-full text-white ${iconBg}`}>
+            {icon}
+          </div>
+        </div>
+        {progress !== undefined && (
+          <div className="flex items-center gap-2 text-sm text-gray-600 mt-3">
+            <div className="flex-1 bg-gray-200 rounded-full h-2 w-24">
+              <div
+                className={`${iconBg} h-2 rounded-full transition-all`}
+                style={{ width: `${progress}%` }}
+              ></div>
+            </div>
+            <span className="font-medium">{progress}% Health</span>
+          </div>
+        )}
+        {footer && <div className="mt-4 flex items-center gap-2 flex-wrap">{footer}</div>}
+      </div>
+    </div>
+  ));
+
   if (loading || !dashboardData) {
     return (
-      <PageLayout>
-        <div className="flex items-center justify-center h-screen">
-          <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-indigo-600"></div>
+      <PageLayout className="animate-slideInUp">
+        <div className="p-4 lg:p-6 space-y-6">
+          <SkeletonBlock height="32px" />
+          <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-5 gap-6">
+            {[...Array(5)].map((_, idx) => (
+              <SkeletonBlock key={idx} height="180px" />
+            ))}
+          </div>
+          <SkeletonBlock height="260px" />
+          <SkeletonBlock height="400px" />
         </div>
       </PageLayout>
     );
@@ -646,111 +756,94 @@ const Dashboard = () => {
               />
             </div>
 
-            <button
-              onClick={fetchDashboardData}
+            <Button
+              onClick={() => fetchDashboardData(true)}
               disabled={isRefreshing}
-              className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition flex items-center gap-2 text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+              variant="primary"
+              icon={<RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />}
             >
-              <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
               {isRefreshing ? 'Refreshing...' : 'Refresh'}
-            </button>
+            </Button>
           </div>
         </div>
 
         {/* Main KPI Cards - Modern Pastel Design */}
         <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-5 gap-6 mb-8">
-          {/* Total Sales */}
-          <div className="relative bg-white rounded-2xl shadow-md p-6 flex flex-col items-start justify-between min-h-[170px]">
-            <div className="absolute inset-0 rounded-2xl pointer-events-none" style={{background: 'url("data:image/svg+xml,%3Csvg width=\'200\' height=\'200\' viewBox=\'0 0 200 200\' fill=\'none\' xmlns=\'http://www.w3.org/2000/svg\'%3E%3Crect width=\'200\' height=\'200\' fill=\'%23f3f4f6\'/%3E%3Cpath d=\'M0 100 Q100 0 200 100 T400 100\' stroke=\'%23e0e7ff\' stroke-width=\'8\' fill=\'none\'/%3E%3C/svg%3E")', opacity: 0.25}}></div>
-            <div className="flex items-center gap-3 mb-2 z-10">
-              <span className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-indigo-100">
-                <DollarSign className="w-6 h-6 text-indigo-500" />
-              </span>
-              <span className="font-semibold text-lg text-indigo-700">Total Sales</span>
-            </div>
-            <div className="flex items-end gap-2 z-10">
-              <span className="text-3xl font-bold text-gray-900">₱{dashboardData.sales.total_sales.toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
-              <span className={`text-xs font-semibold px-2 py-1 rounded-full ${dashboardData.sales.daily_trend.direction === 'up' ? 'bg-green-100 text-green-600' : dashboardData.sales.daily_trend.direction === 'down' ? 'bg-red-100 text-red-600' : 'bg-gray-100 text-gray-600'}`}>
-                {dashboardData.sales.daily_trend.direction === 'up' ? '↑' : dashboardData.sales.daily_trend.direction === 'down' ? '↓' : ''}
-                {dashboardData.sales.daily_trend.value}%
-              </span>
-            </div>
-            <span className="text-sm text-gray-500 mt-2 z-10">Today: ₱{dashboardData.sales.today_sales.toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
-          </div>
-
-          {/* Total Products */}
-          <div className="relative bg-white rounded-2xl shadow-md p-6 flex flex-col items-start justify-between min-h-[170px]">
-            <div className="absolute inset-0 rounded-2xl pointer-events-none" style={{background: 'url("data:image/svg+xml,%3Csvg width=\'200\' height=\'200\' viewBox=\'0 0 200 200\' fill=\'none\' xmlns=\'http://www.w3.org/2000/svg\'%3E%3Crect width=\'200\' height=\'200\' fill=\'%23f3f4f6\'/%3E%3Cpath d=\'M0 100 Q100 0 200 100 T400 100\' stroke=\'%23e0e7ff\' stroke-width=\'8\' fill=\'none\'/%3E%3C/svg%3E")', opacity: 0.25}}></div>
-            <div className="flex items-center gap-3 mb-2 z-10">
-              <span className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-purple-100">
-                <Package className="w-6 h-6 text-purple-500" />
-              </span>
-              <span className="font-semibold text-lg text-purple-700">Total Products</span>
-            </div>
-            <div className="flex items-end gap-2 z-10">
-              <span className="text-3xl font-bold text-gray-900">{dashboardData.inventory.total_products.toLocaleString()}</span>
-              <span className="text-xs font-semibold px-2 py-1 rounded-full bg-gray-100 text-gray-600">{dashboardData.inventory.total_categories} Categories</span>
-            </div>
-            <div className="flex items-center gap-2 text-sm text-gray-600 mt-2 z-10">
-              <div className="flex-1 bg-gray-200 rounded-full h-2">
-                <div 
-                  className="bg-purple-500 h-2 rounded-full transition-all"
-                  style={{ width: `${dashboardData.inventory.stock_health}%` }}
-                ></div>
-              </div>
-              <span className="font-medium">{dashboardData.inventory.stock_health}%</span>
-            </div>
-          </div>
-
-          {/* Total Orders */}
-          <div className="relative bg-white rounded-2xl shadow-md p-6 flex flex-col items-start justify-between min-h-[170px]">
-            <div className="absolute inset-0 rounded-2xl pointer-events-none" style={{background: 'url("data:image/svg+xml,%3Csvg width=\'200\' height=\'200\' viewBox=\'0 0 200 200\' fill=\'none\' xmlns=\'http://www.w3.org/2000/svg\'%3E%3Crect width=\'200\' height=\'200\' fill=\'%23f3f4f6\'/%3E%3Cpath d=\'M0 100 Q100 0 200 100 T400 100\' stroke=\'%23e0e7ff\' stroke-width=\'8\' fill=\'none\'/%3E%3C/svg%3E")', opacity: 0.25}}></div>
-            <div className="flex items-center gap-3 mb-2 z-10">
-              <span className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-pink-100">
-                <ShoppingCart className="w-6 h-6 text-pink-500" />
-              </span>
-              <span className="font-semibold text-lg text-pink-700">Total Orders</span>
-            </div>
-            <div className="flex items-end gap-2 z-10">
-              <span className="text-3xl font-bold text-gray-900">{dashboardData.sales.month_orders.toLocaleString()}</span>
-              <span className="text-xs font-semibold px-2 py-1 rounded-full bg-gray-100 text-gray-600">{dashboardData.sales.today_orders} Today</span>
-            </div>
-            <span className="text-sm text-gray-500 mt-2 z-10">Avg Value: ₱{dashboardData.sales.average_order_value.toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
-          </div>
-
-          {/* Total Customers */}
-          <div className="relative bg-white rounded-2xl shadow-md p-6 flex flex-col items-start justify-between min-h-[170px]">
-            <div className="absolute inset-0 rounded-2xl pointer-events-none" style={{background: 'url("data:image/svg+xml,%3Csvg width=\'200\' height=\'200\' viewBox=\'0 0 200 200\' fill=\'none\' xmlns=\'http://www.w3.org/2000/svg\'%3E%3Crect width=\'200\' height=\'200\' fill=\'%23f3f4f6\'/%3E%3Cpath d=\'M0 100 Q100 0 200 100 T400 100\' stroke=\'%23e0e7ff\' stroke-width=\'8\' fill=\'none\'/%3E%3C/svg%3E")', opacity: 0.25}}></div>
-            <div className="flex items-center gap-3 mb-2 z-10">
-              <span className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-green-100">
-                <Users className="w-6 h-6 text-green-500" />
-              </span>
-              <span className="font-semibold text-lg text-green-700">Total Customers</span>
-            </div>
-            <div className="flex items-end gap-2 z-10">
-              <span className="text-3xl font-bold text-gray-900">{dashboardData.customers.total_customers.toLocaleString()}</span>
-              <span className="text-xs font-semibold px-2 py-1 rounded-full bg-gray-100 text-gray-600">{dashboardData.customers.today_customers} Today</span>
-            </div>
-            <span className="text-sm text-gray-500 mt-2 z-10">This Month: {dashboardData.customers.month_customers}</span>
-          </div>
-       
-          
-          {/* Damaged Products Loss - restyled as KPI pastel card to match main KPI cards */}
-          <div className="relative bg-white rounded-2xl shadow-md p-6 flex flex-col items-start justify-between min-h-[120px]">
-            <div className="absolute inset-0 rounded-2xl pointer-events-none" style={{background: 'url("data:image/svg+xml,%3Csvg width=\'200\' height=\'200\' viewBox=\'0 0 200 200\' fill=\'none\' xmlns=\'http://www.w3.org/2000/svg\'%3E%3Crect width=\'200\' height=\'200\' fill=\'%23f3f4f6\'/%3E%3Cpath d=\'M0 100 Q100 0 200 100 T400 100\' stroke=\'%23e0e7ff\' stroke-width=\'8\' fill=\'none\'/%3E%3C/svg%3E")', opacity: 0.25}}></div>
-            <div className="flex items-center gap-3 mb-2 z-10">
-              <span className="inline-flex items-center justify-center w-10 h-10 rounded-full">
-                <AlertTriangle className="w-6 h-6 text-amber-600" />
-              </span>
-              <span className="font-semibold text-lg text-amber-700">Damaged Loss</span>
-            </div>
-            <div className="flex items-end gap-2 z-10">
-              <span className="text-2xl font-bold text-gray-900">₱{dashboardData.damaged.month_loss.toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
-              <span className="text-sm text-gray-500">Month</span>
-            </div>
-            <span className="text-sm text-gray-500 mt-2 z-10">Total reports: {dashboardData.damaged.total_reports}</span>
-          </div>
-       
+          {[
+            {
+              title: "Total Sales",
+              value: `₱${dashboardData.sales.total_sales.toLocaleString('en-US', { minimumFractionDigits: 2 })}`,
+              icon: <DollarSign className="w-6 h-6" />,
+              iconBg: "bg-indigo-500",
+              footer: (
+                <>
+                  <span className={`text-xs font-semibold px-2 py-1 rounded-full ${dashboardData.sales.daily_trend.direction === 'up' ? 'bg-green-100 text-green-600' : dashboardData.sales.daily_trend.direction === 'down' ? 'bg-red-100 text-red-600' : 'bg-gray-100 text-gray-600'}`}>
+                    {dashboardData.sales.daily_trend.direction === 'up' ? '↑' : dashboardData.sales.daily_trend.direction === 'down' ? '↓' : ''}
+                    {dashboardData.sales.daily_trend.value}%
+                  </span>
+                  <span className="text-sm text-gray-500">Today: ₱{dashboardData.sales.today_sales.toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
+                </>
+              )
+            },
+            {
+              title: "Total Products",
+              value: dashboardData.inventory.total_products.toLocaleString(),
+              icon: <Package className="w-6 h-6" />,
+              iconBg: "bg-purple-500",
+              footer: (
+                <>
+                  <span className="text-xs font-semibold px-2 py-1 rounded-full bg-gray-100 text-gray-600">{dashboardData.inventory.total_categories} Categories</span>
+                </>
+              ),
+              progress: dashboardData.inventory.stock_health
+            },
+            {
+              title: "Total Orders",
+              value: dashboardData.sales.month_orders.toLocaleString(),
+              icon: <ShoppingCart className="w-6 h-6" />,
+              iconBg: "bg-pink-500",
+              footer: (
+                <>
+                  <span className="text-xs font-semibold px-2 py-1 rounded-full bg-gray-100 text-gray-600">{dashboardData.sales.today_orders} Today</span>
+                  <span className="text-sm text-gray-500">Avg: ₱{dashboardData.sales.average_order_value.toLocaleString('en-US', { minimumFractionDigits: 0 })}</span>
+                </>
+              )
+            },
+            {
+              title: "Total Customers",
+              value: dashboardData.customers.total_customers.toLocaleString(),
+              icon: <Users className="w-6 h-6" />,
+              iconBg: "bg-green-500",
+              footer: (
+                <>
+                  <span className="text-xs font-semibold px-2 py-1 rounded-full bg-gray-100 text-gray-600">{dashboardData.customers.today_customers} Today</span>
+                  <span className="text-sm text-gray-500">Month: {dashboardData.customers.month_customers}</span>
+                </>
+              )
+            },
+            {
+              title: "Damaged Loss",
+              value: `₱${dashboardData.damaged.month_loss.toLocaleString('en-US', { minimumFractionDigits: 2 })}`,
+              icon: <AlertTriangle className="w-6 h-6" />,
+              iconBg: "bg-amber-500",
+              footer: (
+                <>
+                  <span className="text-sm text-gray-500">Month Loss</span>
+                  <span className="text-xs font-semibold px-2 py-1 rounded-full bg-gray-100 text-gray-600">{dashboardData.damaged.total_reports} Reports</span>
+                </>
+              )
+            }
+          ].map((card) => (
+            <KpiCard
+              key={card.title}
+              title={card.title}
+              value={card.value}
+              icon={card.icon}
+              iconBg={card.iconBg}
+              footer={card.footer}
+              progress={card.progress}
+            />
+          ))}
         </div>
 
         
@@ -838,7 +931,7 @@ const Dashboard = () => {
         </div>
 
         {/* Content Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
           {/* Top Selling Products */}
           <div className="lg:col-span-2 bg-white rounded-2xl p-6 shadow-sm">
             <div className="flex items-center justify-between mb-6">
@@ -873,6 +966,65 @@ const Dashboard = () => {
                     <p className={`font-semibold ${(product.current_stock ?? 0) > 10 ? 'text-green-600' : (product.current_stock ?? 0) > 0 ? 'text-orange-600' : 'text-neutral-600'}`}>
                       {product.current_stock ?? 0}
                     </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Top Selling Categories */}
+          <div className="bg-white rounded-2xl p-6 shadow-sm">
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <h3 className="text-lg font-bold text-gray-900">Top Selling Categories</h3>
+                <p className="text-sm text-gray-500 mt-1">Revenue share by category</p>
+              </div>
+              <FilterDropdown
+                value={categoryFilter}
+                onChange={setCategoryFilter}
+                options={[
+                  { value: "all", label: "All" },
+                  ...(dashboardData?.category_distribution.map((cat) => ({
+                    value: cat.category,
+                    label: cat.category
+                  })) || [])
+                ]}
+                minWidth="w-28"
+              />
+            </div>
+
+            <div className="flex items-center gap-3 mb-3">
+              <div className="flex-1 h-2 rounded-full bg-gray-100 overflow-hidden flex">
+                {dashboardData.top_categories.map((cat, idx) => (
+                  <div
+                    key={cat.name}
+                    className={`h-full ${['bg-indigo-500','bg-pink-500','bg-amber-500','bg-orange-500','bg-purple-600'][idx % 5]}`}
+                    style={{ width: `${Math.max(cat.share, 1)}%` }}
+                    title={`${cat.name}: ${cat.share}%`}
+                  ></div>
+                ))}
+              </div>
+              <div className={`text-xs font-semibold px-2 py-1 rounded-full flex items-center gap-1 ${dashboardData.sales.daily_trend.direction === 'up' ? 'bg-green-100 text-green-700' : dashboardData.sales.daily_trend.direction === 'down' ? 'bg-red-100 text-red-700' : 'bg-gray-100 text-gray-700'}`}>
+                {dashboardData.sales.daily_trend.value}%
+                {dashboardData.sales.daily_trend.direction === 'up' ? '↑' : dashboardData.sales.daily_trend.direction === 'down' ? '↓' : '•'}
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              {dashboardData.top_categories
+                .filter(cat => categoryFilter === 'all' || cat.name === categoryFilter)
+                .map((cat, idx) => (
+                <div key={cat.name} className="flex items-center gap-3 p-3 rounded-xl border border-gray-100 hover:border-indigo-100 hover:bg-indigo-50/30 transition">
+                  <div className={`w-10 h-10 rounded-full flex items-center justify-center text-white text-sm font-semibold ${['bg-indigo-500','bg-pink-500','bg-amber-500','bg-orange-500','bg-purple-600'][idx % 5]}`}>
+                    {idx + 1}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-semibold text-gray-900 truncate">{cat.name}</p>
+                    <p className="text-xs text-gray-500">{cat.orders} orders · {cat.quantity} units</p>
+                  </div>
+                  <div className="text-right">
+                    <p className="font-bold text-gray-900">₱{cat.revenue.toLocaleString('en-US', { minimumFractionDigits: 2 })}</p>
+                    <p className="text-xs text-gray-500">{cat.share}% share</p>
                   </div>
                 </div>
               ))}
@@ -986,13 +1138,15 @@ const Dashboard = () => {
                       {transaction.time_ago}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <button
+                      <Button
                         onClick={() => navigate('/customerpurchased', { state: { customerId: transaction.id } })}
-                        className="text-indigo-600 hover:text-indigo-700 flex items-center gap-1 text-sm font-medium"
+                        variant="ghost"
+                        size="sm"
+                        className="text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50"
+                        icon={<Eye className="w-4 h-4" />}
                       >
-                        <Eye className="w-4 h-4" />
                         View
-                      </button>
+                      </Button>
                     </td>
                   </tr>
                 ))}

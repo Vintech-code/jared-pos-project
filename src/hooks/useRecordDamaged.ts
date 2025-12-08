@@ -72,11 +72,17 @@ export const useRecordDamaged = () => {
     }
 
     try {
-      const products = await recordDamagedService.getCustomerProducts(customer);
+      const { products, status } = await recordDamagedService.getCustomerProducts(customer);
 
-      if (products.length === 0) {
+      if (status === 'expired') {
         setCustomerProductOptions([]);
-        toast.warning("No products available for damage report. Products must be purchased within the last 3 days.");
+        toast.warning('Recording window expired. Only purchases within the last 2 days can be reported.');
+        return;
+      }
+
+      if (status === 'exhausted') {
+        setCustomerProductOptions([]);
+        toast.info('All purchased items were already recorded as damaged.');
         return;
       }
 

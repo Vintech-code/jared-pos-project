@@ -1,5 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
+import Button from '../ui/Button';
 
 interface ProductSuccessModalProps {
   show: boolean;
@@ -54,18 +55,20 @@ const ProductSuccessModal: React.FC<ProductSuccessModalProps> = ({
 
             {/* Action Buttons */}
             <div className="flex flex-col gap-3">
-              <button 
+              <Button 
                 onClick={handleAddAnother} 
-                className="w-full bg-emerald-500 hover:bg-emerald-600 text-white py-3.5 px-6 rounded-xl font-bold shadow-lg shadow-emerald-200 transition-all active:scale-[0.98]"
+                variant="success"
+                className="w-full py-3.5 shadow-lg shadow-emerald-200"
               >
                 Add Another Product
-              </button>
-              <button 
+              </Button>
+              <Button 
                 onClick={handleViewInventory} 
-                className="w-full bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-800 py-3.5 px-6 rounded-xl font-bold transition-all active:scale-[0.98]"
+                variant="secondary"
+                className="w-full py-3.5"
               >
                 View Inventory
-              </button>
+              </Button>
             </div>
           </div>
         </div>

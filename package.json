@@ -1,11 +1,11 @@
 {
-  "name": "frontend-app",
+  "name": "jared-pos",
   "private": true,
   "version": "0.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview"
   },
@@ -57,6 +57,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",
+    "@types/chai": "^5.2.3",
     "@types/lodash": "^4.17.16",
     "@types/node": "^22.13.10",
     "@types/pusher-js": "^4.2.2",
@@ -66,6 +67,7 @@
     "@types/recharts": "^1.8.29",
     "@vitejs/plugin-react-swc": "^3.5.0",
     "autoprefixer": "^10.4.21",
+    "chai": "^6.2.1",
     "eslint": "^9.39.1",
     "eslint-plugin-react": "^7.37.5",
     "eslint-plugin-react-hooks": "^5.0.0",

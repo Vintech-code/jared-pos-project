@@ -66,10 +66,11 @@ export const useAddProduct = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
   const [variants, setVariants] = useState<VariantForm[]>([]);
+  const [categories, setCategories] = useState<string[]>(addProductService.getCategories());
+  const [newCategory, setNewCategory] = useState('');
 
   // Get options for dropdowns
   const measurementUnits = addProductService.getMeasurementUnits();
-  const categories = addProductService.getCategories();
   const categoryOptions = categories.map(cat => ({ label: cat, value: cat }));
   const unitOptions = measurementUnits.map(unit => ({ label: unit, value: unit }));
 
@@ -82,6 +83,18 @@ export const useAddProduct = () => {
   // Handle select changes
   const handleSelectChange = (name: keyof ProductForm, value: string | null) => {
     setFormData(prev => ({ ...prev, [name]: value || '' }));
+  };
+
+  const handleAddCategory = () => {
+    if (!newCategory.trim()) {
+      toast.error('Category name is required');
+      return;
+    }
+    const updated = addProductService.addCategory(newCategory);
+    setCategories(updated);
+    setFormData(prev => ({ ...prev, category: newCategory.trim() }));
+    setNewCategory('');
+    toast.success('Category added');
   };
 
   const addVariantRow = (variant?: VariantForm) => {
@@ -161,6 +174,10 @@ export const useAddProduct = () => {
       return false;
     }
     if (variants.length === 0) {
+      if (!formData.category?.trim()) {
+        setError('Category is required');
+        return false;
+      }
       if (isNaN(Number(formData.unitPrice)) || Number(formData.unitPrice) <= 0) {
         setError('Unit price must be a positive number');
         return false;
@@ -174,6 +191,10 @@ export const useAddProduct = () => {
         return false;
       }
     } else {
+      if (!formData.category?.trim()) {
+        setError('Category is required');
+        return false;
+      }
       if (!variants.some(variant => variant.isDefault)) {
         setError('Set one variant as the default option');
         return false;
@@ -310,10 +331,14 @@ export const useAddProduct = () => {
     isLoading,
     error,
     categoryOptions,
+    categories,
+    newCategory,
     unitOptions,
     variants,
     handleChange,
     handleSelectChange,
+    handleAddCategory,
+    setNewCategory,
     handleImageChange,
     handleRemoveImage,
     addVariantRow,

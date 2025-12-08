@@ -157,7 +157,7 @@ const AdvancedDateRangePicker: React.FC<AdvancedDateRangePickerProps> = ({ start
 
       {/* Dropdown Content */}
       {isOpen && (
-        <div className="absolute top-full left-0 mt-2 bg-white rounded-xl shadow-xl z-50 w-[500px] overflow-hidden animate-in fade-in zoom-in-95 duration-100">
+        <div className="absolute top-full left-0 mt-2 bg-white rounded-xl shadow-xl z-50 w-[660px] overflow-hidden animate-in fade-in zoom-in-95 duration-100">
           {/* Tabs */}
           <div className="flex border-b border-slate-200">
             <button
@@ -258,13 +258,14 @@ const AdvancedDateRangePicker: React.FC<AdvancedDateRangePickerProps> = ({ start
                   <div className="custom-datepicker-wrapper rounded-xl overflow-hidden p-4 flex justify-center bg-white">
                     <style>{`
                       .rdp {
-                        --rdp-cell-size: 30px;
-                        --rdp-caption-font-size: 14px;
+                        --rdp-cell-size: 22px;
+                        --rdp-caption-font-size: 11px;
                         margin: 0;
                       }
                       .rdp-months {
-                        display: flex;
-                        flex-direction: row;
+                        display: flex !important;
+                        flex-direction: row !important;
+                        flex-wrap: nowrap !important;
                         gap: 1rem;
                       }
                       .rdp-month {
@@ -274,16 +275,16 @@ const AdvancedDateRangePicker: React.FC<AdvancedDateRangePickerProps> = ({ start
                         padding: 0 0 0.5rem 0;
                       }
                       .rdp-head_cell {
-                        font-size: 0.75rem;
+                        font-size: 0.7rem;
                         font-weight: 600;
                         color: #64748b;
                       }
                       .rdp-day {
-                        font-size: 0.875rem;
+                        font-size: 0.8rem;
                       }
                       .rdp-nav_button {
-                        width: 24px;
-                        height: 24px;
+                        width: 20px;
+                        height: 20px;
                       }
                     `}</style>
                     <DayPicker

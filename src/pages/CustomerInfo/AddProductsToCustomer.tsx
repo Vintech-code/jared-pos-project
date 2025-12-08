@@ -8,11 +8,12 @@ import ScrollToTopButton from "../../components/ScrollToTopButton";
 import useAddProductsToCustomer from "../../hooks/useAddProductsToCustomer";
 import { ProductOption, customerService } from "../../services/customerService";
 import { showSuccess, showError, showConfirm, showLoading, closeAlert } from "../../utils/sweetalert";
+import Button from "../../components/ui/Button";
 
 const getStockTheme = (stock: number) => {
   if (stock <= 0) {
     return {
-      card: "bg-gradient-to-br from-slate-100 to-white border-slate-200",
+      card: "bg-gradient-to-br from-slate-200 to-white border-slate-200",
       badge: "bg-slate-900 text-white",
       price: "text-slate-900",
       hoverBorder: "group-hover:border-slate-400",
@@ -21,7 +22,7 @@ const getStockTheme = (stock: number) => {
   }
   if (stock <= 10) {
     return {
-      card: "bg-gradient-to-br from-red-50 to-white border-red-200",
+      card: "bg-gradient-to-br from-red-200 to-white border-red-200",
       badge: "bg-white text-red-600 ring-1 ring-red-200",
       price: "text-red-600",
       hoverBorder: "group-hover:border-red-400",
@@ -30,7 +31,7 @@ const getStockTheme = (stock: number) => {
   }
   if (stock <= 20) {
     return {
-      card: "bg-gradient-to-br from-amber-50 to-white border-amber-200",
+      card: "bg-gradient-to-br from-amber-200 to-white border-amber-200",
       badge: "bg-white text-amber-500 ring-1 ring-amber-200",
       price: "text-amber-600",
       hoverBorder: "group-hover:border-amber-400",
@@ -38,7 +39,7 @@ const getStockTheme = (stock: number) => {
     };
   }
   return {
-    card: "bg-gradient-to-br from-emerald-50 to-white border-emerald-200",
+    card: "bg-gradient-to-br from-emerald-200 to-white border-emerald-200",
     badge: "bg-white text-emerald-600 ring-1 ring-emerald-200",
     price: "text-emerald-600",
     hoverBorder: "group-hover:border-emerald-400",
@@ -126,9 +127,11 @@ const ProductCard: React.FC<ProductCardProps> = ({
 
           {item.variants.length > 1 && (
             <div className="relative" ref={dropdownRef} onClick={(event) => event.stopPropagation()}>
-              <button
+              <Button
                 onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-                className={`flex items-center gap-2 bg-white hover:bg-slate-50 hover:border-blue-400 text-slate-700 text-xs font-bold py-2 px-3 rounded-xl transition-all shadow-sm hover:shadow-md ${isDropdownOpen ? "ring-2 ring-blue-100 border-blue-500" : ""}`}
+                variant="secondary"
+                size="sm"
+                className={`flex items-center gap-2 hover:border-blue-400 text-xs font-bold py-2 px-3 shadow-sm hover:shadow-md ${isDropdownOpen ? "ring-2 ring-blue-100 border-blue-500" : ""}`}
               >
                 <span>{selectedVariant?.unit}</span>
                 <svg
@@ -139,7 +142,7 @@ const ProductCard: React.FC<ProductCardProps> = ({
                 >
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M19 9l-7 7-7-7" />
                 </svg>
-              </button>
+              </Button>
 
               <div
                 className={`absolute bottom-full right-0 mb-2 w-40 bg-white rounded-xl shadow-xl border border-slate-100 overflow-hidden z-20 origin-bottom-right transition-all duration-200 ${isDropdownOpen ? "opacity-100 scale-100 translate-y-0" : "opacity-0 scale-95 translate-y-2 pointer-events-none"}`}
@@ -461,17 +464,15 @@ const AddProductsToCustomer: React.FC = () => {
                 </div>
                 <div className="flex-1 flex gap-1.5 overflow-x-auto scrollbar-hide items-center">
                   {categories.map((cat, idx) => (
-                    <button
+                    <Button
                       key={idx}
                       onClick={() => setSelectedCategory(cat.value)}
-                      className={`whitespace-nowrap px-3 py-2 rounded-md text-xs font-bold transition-all border ${
-                        selectedCategory === cat.value
-                          ? "bg-slate-800 text-white border-slate-800 shadow-sm"
-                          : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
-                      }`}
+                      variant={selectedCategory === cat.value ? "dark" : "secondary"}
+                      size="sm"
+                      className="whitespace-nowrap"
                     >
                       {cat.label}
-                    </button>
+                    </Button>
                   ))}
                 </div>
               </div>
@@ -554,6 +555,21 @@ const AddProductsToCustomer: React.FC = () => {
                           className="group px-4 py-4 hover:bg-slate-50 transition-colors border-b border-slate-50 last:border-0"
                         >
                           <div className="flex items-center gap-3">
+                            {/* Product Image */}
+                            <div className="w-10 h-10 rounded-lg bg-slate-100 border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center">
+                              {allProducts.find(p => p.value === product.productId)?.imageUrl ? (
+                                <img 
+                                  src={allProducts.find(p => p.value === product.productId)?.imageUrl} 
+                                  alt={product.productName} 
+                                  className="w-full h-full object-cover" 
+                                />
+                              ) : (
+                                <span className="text-xs font-bold text-slate-400">
+                                  {product.productName?.substring(0, 2).toUpperCase()}
+                                </span>
+                              )}
+                            </div>
+
                             <div className="flex-1 min-w-0">
                               <h4 className="font-bold text-slate-800 text-sm leading-tight mb-1">{product.productName}</h4>
                               <div className="flex items-center gap-2">
@@ -588,15 +604,17 @@ const AddProductsToCustomer: React.FC = () => {
                               </div>
                             </div>
 
-                            <button
+                            <Button
                               onClick={() => removeProductRow(index)}
-                              className="text-slate-400 hover:text-rose-500 transition-colors p-2 hover:bg-rose-50 rounded-lg shrink-0"
+                              variant="ghost"
+                              size="sm"
+                              className="text-slate-400 hover:text-rose-500 hover:bg-rose-50 !p-2 shrink-0"
                               title="Remove"
                             >
                               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                               </svg>
-                            </button>
+                            </Button>
                           </div>
                         </div>
                       );
@@ -633,10 +651,11 @@ const AddProductsToCustomer: React.FC = () => {
                     </div>
                   </div>
 
-                  <button
+                  <Button
                     onClick={handleCheckout}
                     disabled={isSubmitting}
-                    className="w-full bg-blue-600 hover:bg-blue-700 text-white rounded-xl shadow-lg shadow-blue-200 flex justify-between items-center px-6 py-4 disabled:bg-slate-300 disabled:shadow-none disabled:cursor-not-allowed transition-all active:scale-[0.98]"
+                    variant="primary"
+                    className="w-full shadow-lg shadow-blue-200 flex justify-between items-center px-6 py-4 h-auto"
                   >
                     {isSubmitting ? (
                       <div className="flex items-center justify-center w-full gap-2">
@@ -654,7 +673,7 @@ const AddProductsToCustomer: React.FC = () => {
                         </span>
                       </>
                     )}
-                  </button>
+                  </Button>
                 </div>
               </div>
             </div>

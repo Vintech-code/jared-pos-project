@@ -44,10 +44,11 @@ export const useEditProduct = () => {
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState('');
   const [variants, setVariants] = useState<VariantForm[]>([]);
+  const [categories, setCategories] = useState<string[]>(addProductService.getCategories());
+  const [newCategory, setNewCategory] = useState('');
 
   // Get options for dropdowns
   const measurementUnits = addProductService.getMeasurementUnits();
-  const categories = addProductService.getCategories();
   const categoryOptions = categories.map(cat => ({ label: cat, value: cat }));
   const unitOptions = measurementUnits.map(unit => ({ label: unit, value: unit }));
 
@@ -110,6 +111,18 @@ export const useEditProduct = () => {
     setFormData(prev => ({ ...prev, [name]: value || '' }));
   };
 
+  const handleAddCategory = () => {
+    if (!newCategory.trim()) {
+      toast.error('Category name is required');
+      return;
+    }
+    const updated = addProductService.addCategory(newCategory);
+    setCategories(updated);
+    setFormData(prev => ({ ...prev, category: newCategory.trim() }));
+    setNewCategory('');
+    toast.success('Category added');
+  };
+
   // Handle Image Upload
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -156,6 +169,11 @@ export const useEditProduct = () => {
 
     if (!formData.name) {
       toast.error("Product name is required");
+      return;
+    }
+
+    if (!formData.category?.trim()) {
+      toast.error('Category is required');
       return;
     }
 
@@ -216,8 +234,8 @@ export const useEditProduct = () => {
           id: v.id?.startsWith('new-') ? null : v.id,
           unit_label: v.unitLabel,
           unit_price: parseFloat(v.unitPrice) || 0,
-          sku: v.sku,
-          barcode: v.barcode,
+          sku: v.sku.trim() || null,
+          barcode: v.barcode.trim() || null,
           is_default: v.isDefault
         }))));
       } else {
@@ -252,10 +270,14 @@ export const useEditProduct = () => {
     isSaving,
     error,
     categoryOptions,
+    categories,
+    newCategory,
     unitOptions,
     variants,
     handleChange,
     handleSelectChange,
+    handleAddCategory,
+    setNewCategory,
     handleImageChange,
     handleRemoveImage,
     handleVariantChange,

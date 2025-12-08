@@ -1,5 +1,5 @@
 import React from 'react';
-import AdvancedDateRangePicker from '../AdvancedDateRangePicker';
+import AdvancedDateRangePicker from '../ui/AdvancedDateRangePicker';
 import Breadcrumb from '../breadcrumbs'; // Assuming this component exists
 
 // --- Types (Kept the same for functionality) ---
@@ -143,7 +143,7 @@ const CustomerDetailsView: React.FC<CustomerDetailsViewProps> = ({
               <div>
                 <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Customer ID: {customer?.id}</p>
                 <h2 className="text-2xl font-extrabold text-slate-800 mt-1">{customer?.name}</h2>
-                <div className="flex flex-wrap gap-4 mt-3">
+                <div className="flex flex-wrap gap-4 mt-3 items-center">
                     <div className="flex items-center gap-2 text-sm font-medium text-slate-600 bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-100">
                         <svg className="w-4 h-4 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
@@ -156,6 +156,16 @@ const CustomerDetailsView: React.FC<CustomerDetailsViewProps> = ({
                         </svg>
                         <span>Joined: {customer?.purchase_date ? new Date(customer.purchase_date).toLocaleDateString() : "N/A"}</span>
                     </div>
+                    <div className="w-auto">
+                        <AdvancedDateRangePicker
+                            startDate={startDate}
+                            endDate={endDate}
+                            onChange={([start, end]) => {
+                                setStartDate(start);
+                                setEndDate(end);
+                            }}
+                        />
+                    </div>
                 </div>
               </div>
             </div>
@@ -165,7 +175,7 @@ const CustomerDetailsView: React.FC<CustomerDetailsViewProps> = ({
             {/* Action Segment */}
             <div className="flex flex-col sm:flex-row lg:flex-col gap-3 w-full lg:w-auto">
                 <button
-                    className="bg-blue-600 text-white px-6 py-3 rounded-xl font-bold flex items-center justify-center gap-2 text-sm shadow-lg shadow-blue-200 hover:bg-blue-700 hover:shadow-blue-300 transition-all active:scale-[0.98]"
+                    className="bg-blue-600 text-white px-6 py-3 rounded-xl font-bold flex items-center justify-center gap-2 text-sm shadow-sm shadow-blue-200 hover:bg-blue-700 hover:shadow-blue-300 transition-all active:scale-[0.98]"
                     onClick={onAddProduct}
                 >
                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -186,23 +196,7 @@ const CustomerDetailsView: React.FC<CustomerDetailsViewProps> = ({
           </div>
         </div>
         
-        {/* --- Date Filter Bar (Distinct from Info Card) --- */}
-        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col sm:flex-row items-start sm:items-center gap-4">
-            <p className="text-sm font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">
-                <svg className="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" /></svg>
-                Filter Date Range:
-            </p>
-            <div className="w-full sm:w-auto">
-                <AdvancedDateRangePicker
-                    startDate={startDate}
-                    endDate={endDate}
-                    onChange={([start, end]) => {
-                        setStartDate(start);
-                        setEndDate(end);
-                    }}
-                />
-            </div>
-        </div>
+        {/* --- Date Filter Bar (Moved to Customer Info Card) --- */}
 
         {/* --- Purchased Products/Line Items Table --- */}
         <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">

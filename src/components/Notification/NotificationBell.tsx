@@ -11,6 +11,24 @@ import {
   useNotificationNavigation 
 } from '../../utils/notificationHelpers.tsx';
 
+const typeLabels: Record<string, string> = {
+  product_added: 'Product Added',
+  inventory_update: 'Inventory Updated',
+  customer_added: 'Customer Added',
+  damaged_product_reported: 'Damaged Report',
+  product_received: 'Stock Received',
+  product_deducted: 'Stock Deducted',
+  product_archived: 'Product Archived',
+  product_configured: 'Product Configured',
+  product_unhidden: 'Product Unhidden',
+  customer_product_added: 'Customer Purchase',
+  out_of_stock: 'Out of Stock',
+  critical_stock: 'Critical Stock',
+  low_stock: 'Low Stock',
+  product_refunded: 'Product Refunded',
+  inventory_deducted: 'Inventory Deducted'
+};
+
 const NotificationBell = () => {
   const [isOpen, setIsOpen] = useState(false);
   const { notifications, unreadCount, loading, markAsRead, markAllAsRead } = useNotifications();
@@ -78,7 +96,10 @@ const NotificationBell = () => {
                 <br />No notifications yet
               </div>
             ) : (
-              notifications.map(notification => (
+              [...notifications]
+                .slice()
+                .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+                .map(notification => (
                 <div
                   key={notification.id}
                   onClick={() => handleNotificationItemClick(notification)}
@@ -92,9 +113,19 @@ const NotificationBell = () => {
                       {getNotificationIcon(notification.type)}
                     </div>
                     <div className="notification-text">
-                      <p className="notification-message">
-                        {notification.message}
-                      </p>
+                      <div className="flex items-center gap-2">
+                        <p className="notification-message">
+                          {notification.message}
+                        </p>
+                        {notification.type && (
+                          <span className="notification-type-pill" style={{ color: getNotificationColor(notification.type) }}>
+                            {typeLabels[notification.type] || notification.type}
+                          </span>
+                        )}
+                      </div>
+                      {notification.product_name && (
+                        <p className="notification-product">{notification.product_name}</p>
+                      )}
                       {notification.quantity !== undefined && (
                         <p className="notification-quantity">
                           Qty: {notification.quantity}

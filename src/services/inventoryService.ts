@@ -68,7 +68,7 @@ export interface NotificationPayload {
 class InventoryService {
   // Fetch all products
   async fetchProducts(): Promise<Product[]> {
-    const response = await API.get("/products");
+    const response = await API.get("/products", { timeout: 40000 });
     const payload = Array.isArray(response.data)
       ? response.data
       : response.data?.products ?? [];

@@ -21,7 +21,7 @@ export interface NotificationsResponse {
 
 export const notificationService = {
   async getNotifications(): Promise<NotificationsResponse> {
-    const response = await API.get<NotificationsResponse>('/notifications');
+    const response = await API.get<NotificationsResponse>('/notifications', { timeout: 40000 });
     return response.data;
   },
 

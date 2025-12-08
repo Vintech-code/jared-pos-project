@@ -8,6 +8,7 @@ export interface DamagedProduct {
   reason: string;
   action_taken?: string | null;
   date: string;
+  logged_at?: string;
   unit_of_measurement: string;
   refunded?: boolean;
   refunded_at?: string;
@@ -42,21 +43,30 @@ class DamagedProductsService {
   /**
    * Fetch all damaged products
    */
-  async fetchDamagedProducts(): Promise<DamagedProduct[]> {
-    const response = await API.get<DamagedProductResponse[]>("/damaged-products");
-    
-    return response.data.map((product) => ({
-      id: product.id || "",
-      customer_name: product.customer_name || "",
-      product_name: product.product_name || "",
-      quantity: product.quantity || "0",
-      reason: product.reason || "",
-      action_taken: product.action_taken || null,
-      date: product.date || product.created_at || "",
-      unit_of_measurement: product.unit_of_measurement || "",
-      refunded: product.refunded || false,
-      refunded_at: product.refunded_at || "",
-    }));
+  async fetchDamagedProducts(retries = 1): Promise<DamagedProduct[]> {
+    try {
+      const response = await API.get<DamagedProductResponse[]>("/damaged-products", { timeout: 40000 });
+      
+      return response.data.map((product) => ({
+        id: product.id || "",
+        customer_name: product.customer_name || "",
+        product_name: product.product_name || "",
+        quantity: product.quantity || "0",
+        reason: product.reason || "",
+        action_taken: product.action_taken || null,
+        date: product.date || product.created_at || "",
+        logged_at: (product as any).logged_at || product.created_at || product.date || "",
+        unit_of_measurement: product.unit_of_measurement || "",
+        refunded: product.refunded || false,
+        refunded_at: product.refunded_at || "",
+      }));
+    } catch (error) {
+      if (retries > 0) {
+        await new Promise(res => setTimeout(res, 500));
+        return this.fetchDamagedProducts(retries - 1);
+      }
+      throw error;
+    }
   }
 
   /**

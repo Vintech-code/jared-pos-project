@@ -57,7 +57,7 @@ const FormModal: React.FC<FormModalProps> = ({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="bg-construction-gradient px-6 py-4 flex items-center justify-between sticky top-0">
+        <div className="px-6 py-4 flex items-center justify-between sticky top-0">
           <div className="text-white font-bold text-xl">
             {title}
           </div>

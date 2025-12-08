@@ -1,6 +1,6 @@
 import React from 'react';
 import { Search, Clock } from 'lucide-react';
-import AdvancedDateRangePicker from '../AdvancedDateRangePicker';
+import AdvancedDateRangePicker from '../ui/AdvancedDateRangePicker';
 import Select from 'react-select';
 import { ActiveTab, TimeFilter, StockStatusFilter } from '../../services/reportsService';
 

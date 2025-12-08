@@ -9,6 +9,8 @@ import CustomerTable from "../../components/Customer/CustomerTable";
 import CustomerDetailsView from "../../components/Customer/CustomerDetailsView";
 import { useCustomerList } from "../../hooks/useCustomerList";
 import ScrollToTopButton from "../../components/ScrollToTopButton";
+import Button from "../../components/ui/Button";
+import FilterDropdown from "../../components/FilterDropdown";
 
 const CustomerPurchased: React.FC = () => {
   const {
@@ -91,30 +93,26 @@ const CustomerPurchased: React.FC = () => {
                     </div>
 
                     {/* Sort Filter */}
-                    <div className="relative group">
-                      <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                        <FiFilter className="text-slate-400" />
-                      </div>
-                      <select
-                        value={sortBy}
-                        onChange={(e) => setSortBy(e.target.value)}
-                        className="pl-10 pr-8 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-medium text-slate-600 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all shadow-sm appearance-none cursor-pointer hover:border-blue-300"
-                      >
-                        <option value="newest">Newest First</option>
-                        <option value="oldest">Oldest First</option>
-                        <option value="name-asc">Name (A-Z)</option>
-                        <option value="name-desc">Name (Z-A)</option>
-                      </select>
-                      <div className="absolute inset-y-0 right-0 flex items-center px-2 pointer-events-none">
-                        <svg className="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"></path></svg>
-                      </div>
-                    </div>
+                    <FilterDropdown
+                      value={sortBy}
+                      onChange={setSortBy}
+                      options={[
+                        { value: "newest", label: "Newest First" },
+                        { value: "oldest", label: "Oldest First" },
+                        { value: "name-asc", label: "Name (A-Z)" },
+                        { value: "name-desc", label: "Name (Z-A)" },
+                      ]}
+                      icon={<FiFilter className="text-slate-400" />}
+                    />
 
                     <Link to="/customerpurchased/addcustomer" className="w-full sm:w-auto">
-                      <button className="w-full sm:w-auto bg-sky-500 hover:bg-sky-600 text-white px-5 py-2.5 rounded-xl font-bold shadow-sm shadow-blue-200 transition-all active:scale-[0.98] flex items-center justify-center gap-2">
-                        <FiUserPlus className="text-lg" />
-                        <span>New Customer</span>
-                      </button>
+                      <Button 
+                        variant="primary" 
+                        className="w-full sm:w-auto shadow-blue-200"
+                        icon={<FiUserPlus className="text-lg" />}
+                      >
+                        New Customer
+                      </Button>
                     </Link>
                   </div>
                 </div>

@@ -2,6 +2,7 @@ import React from 'react';
 import { Settings2, Archive, ArchiveRestore, Eye, EyeOff } from "lucide-react";
 import { Product, ProductVariant } from "../../services/inventoryService";
 import FilterDropdown from "../FilterDropdown";
+import Button from "../ui/Button";
 
 interface LoadingStates {
   receive: { [key: string]: boolean };
@@ -164,9 +165,11 @@ const ProductTableRow: React.FC<ProductTableRowProps> = ({
               disabled={item.hidden || loadingStates.receive[item.id]}
               size={4}
             />
-            <button
+            <Button
               onClick={() => onReceiveProduct(item.id)}
-              className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium rounded-lg transition-colors disabled:opacity-50 flex items-center gap-1 shadow-sm"
+              variant="success"
+              size="sm"
+              className="!px-3 !py-1.5 text-xs"
               disabled={item.hidden || loadingStates.receive[item.id] || !quantities[item.id]}
             >
               {loadingStates.receive[item.id] ? (
@@ -174,7 +177,7 @@ const ProductTableRow: React.FC<ProductTableRowProps> = ({
               ) : (
                 '+'
               )}
-            </button>
+            </Button>
           </div>
 
           {/* Remove Stock */}
@@ -197,9 +200,11 @@ const ProductTableRow: React.FC<ProductTableRowProps> = ({
               disabled={item.hidden || loadingStates.deduct[item.id]}
               size={4}
             />
-            <button
+            <Button
               onClick={() => onRefundProduct(item.id)}
-              className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium rounded-lg transition-colors disabled:opacity-50 flex items-center gap-1 shadow-sm"
+              variant="primary"
+              size="sm"
+              className="!px-3 !py-1.5 text-xs"
               disabled={item.hidden || loadingStates.deduct[item.id] || !refundQuantities[item.id]}
             >
               {loadingStates.deduct[item.id] ? (
@@ -207,7 +212,7 @@ const ProductTableRow: React.FC<ProductTableRowProps> = ({
               ) : (
                 '-'
               )}
-            </button>
+            </Button>
           </div>
         </div>
       </td>
@@ -215,26 +220,26 @@ const ProductTableRow: React.FC<ProductTableRowProps> = ({
       {/* Manage Actions */}
       <td className="py-4 px-4">
         <div className="flex gap-1 justify-center">
-          <button
+          <Button
             onClick={() => onUpdateProduct(item.id)}
-            className="p-2 bg-white hover:bg-slate-50 text-slate-600 rounded-lg transition-colors disabled:opacity-50 shadow-sm"
+            variant="secondary"
+            size="sm"
+            className="!p-2"
             disabled={item.hidden || loadingStates.edit[item.id]}
             title="Edit Product"
           >
             <Settings2 className="w-4 h-4" />
-          </button>
-          <button
+          </Button>
+          <Button
             onClick={() => item.hidden ? onUnhideProduct(item.id) : onHideProduct(item.id)}
-            className={`p-2 rounded-lg transition-colors disabled:opacity-50 shadow-sm ${
-              item.hidden 
-                ? 'bg-amber-500 hover:bg-amber-600 text-white' 
-                : 'bg-white hover:bg-slate-50 text-slate-600'
-            }`}
+            variant={item.hidden ? "warning" : "secondary"}
+            size="sm"
+            className="!p-2"
             disabled={item.hidden ? loadingStates.unhide[item.id] : loadingStates.hide[item.id]}
             title={item.hidden ? 'Restore Product' : 'Archive Product'}
           >
             {item.hidden ? <ArchiveRestore className="w-4 h-4" /> : <Archive className="w-4 h-4" />}
-          </button>
+          </Button>
         </div>
       </td>
     </tr>

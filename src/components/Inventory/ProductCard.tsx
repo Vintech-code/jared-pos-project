@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { Product, ProductVariant } from "../../services/inventoryService";
 import FilterDropdown from "../FilterDropdown";
+import Button from "../ui/Button";
 
 interface LoadingStates {
     receive: Record<string, boolean>;
@@ -130,16 +131,18 @@ const ProductCard: React.FC<ProductCardProps> = ({
                             onError={() => setImageErrored(true)}
                         />
                         {onImageClick && (
-                            <button
+                            <Button
                                 type="button"
-                                className="absolute bottom-3 right-3 p-1.5 bg-white text-slate-700 rounded-lg shadow-sm border border-slate-100 opacity-0 transform translate-y-2 transition-all duration-200 group-hover:opacity-100 group-hover:translate-y-0 hover:text-blue-600"
+                                variant="secondary"
+                                size="sm"
+                                className="absolute bottom-3 right-3 !p-1.5 opacity-0 transform translate-y-2 transition-all duration-200 group-hover:opacity-100 group-hover:translate-y-0 hover:text-blue-600"
                                 onClick={(e) => {
                                     e.stopPropagation();
                                     onImageClick(item.imageUrl as string, item.name);
                                 }}
                             >
                                 <Maximize2 className="w-4 h-4" />
-                            </button>
+                            </Button>
                         )}
                     </>
                 ) : (
@@ -165,14 +168,14 @@ const ProductCard: React.FC<ProductCardProps> = ({
                 </div>
 
                 {/* Updated Typography: Big and Bold per previous request */}
-                <h3 className="text-lg font-extrabold text-emerald-500 leading-tight line-clamp-2 min-h-[2.5em]" title={item.name}>
+                <h3 className="text-lg font-extrabold text-emerald-700 leading-tight line-clamp-2 min-h-[2.5em]" title={item.name}>
                     {item.name}
                 </h3>
 
                 <div className="flex items-baseline justify-between mb-4 pb-4 border-b border-slate-100">
                     <div className="flex flex-col">
                         <span className="text-xs text-slate-500 font-medium">Price</span>
-                        <span className="text-lg font-bold text-slate-900">₱{displayedPrice.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                        <span className="text-lg font-bold text-yellow-500">₱{displayedPrice.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                     </div>
                     <div className="flex flex-col items-end">
                          <span className="text-xs text-slate-500 font-medium">Stock</span>
@@ -182,7 +185,7 @@ const ProductCard: React.FC<ProductCardProps> = ({
                                  displayedQuantity <= 0 ? 'text-slate-900' : 
                                  displayedQuantity <= 10 ? 'text-red-600' : 
                                  displayedQuantity <= 20 ? 'text-amber-500' : 
-                                 'text-emerald-600'
+                                 'text-emerald-700'
                              }`}>
                                 {displayedQuantity}
                             </span>
@@ -224,11 +227,13 @@ const ProductCard: React.FC<ProductCardProps> = ({
                             disabled={!canInteract || loadingStates.receive[item.id]}
                             className="w-full min-w-0 px-2 py-1.5 text-sm text-center font-medium border border-r-0 border-slate-200 rounded-l-lg focus:outline-none focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 focus:z-10 disabled:bg-slate-50"
                         />
-                        <button
+                        <Button
                             type="button"
                             onClick={() => onReceiveProduct(item.id)}
                             disabled={!canInteract || loadingStates.receive[item.id] || !restockValue}
-                            className={`flex items-center justify-center px-2 bg-emerald-600 text-white rounded-r-lg border border-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors ${loadingStates.receive[item.id] ? 'w-10' : ''}`}
+                            variant="success"
+                            size="sm"
+                            className={`rounded-l-none rounded-r-lg !px-2 ${loadingStates.receive[item.id] ? 'w-10' : ''}`}
                             title="Restock"
                         >
                             {loadingStates.receive[item.id] ? (
@@ -236,7 +241,7 @@ const ProductCard: React.FC<ProductCardProps> = ({
                             ) : (
                                 <Plus className="w-4 h-4" />
                             )}
-                        </button>
+                        </Button>
                     </div>
 
                     {/* Deduct Group */}
@@ -258,11 +263,13 @@ const ProductCard: React.FC<ProductCardProps> = ({
                             disabled={!canInteract || loadingStates.deduct[item.id]}
                             className="w-full min-w-0 px-2 py-1.5 text-sm text-center font-medium border border-r-0 border-slate-200 rounded-l-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 focus:z-10 disabled:bg-slate-50"
                         />
-                        <button
+                        <Button
                             type="button"
                             onClick={() => onRefundProduct(item.id)}
                             disabled={!canInteract || loadingStates.deduct[item.id] || !deductValue}
-                            className={`flex items-center justify-center px-2 bg-slate-700 text-white rounded-r-lg border border-slate-700 hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors ${loadingStates.deduct[item.id] ? 'w-10' : ''}`}
+                            variant="dark"
+                            size="sm"
+                            className={`rounded-l-none rounded-r-lg !px-2 ${loadingStates.deduct[item.id] ? 'w-10' : ''}`}
                             title="Deduct"
                         >
                             {loadingStates.deduct[item.id] ? (
@@ -270,35 +277,39 @@ const ProductCard: React.FC<ProductCardProps> = ({
                             ) : (
                                 <Minus className="w-4 h-4" />
                             )}
-                        </button>
+                        </Button>
                     </div>
                 </div>
             </div>
 
             {/* Footer Actions */}
             <div className="grid grid-cols-2 border-t border-slate-100 divide-x divide-slate-100">
-                <button
+                <Button
                     type="button"
                     onClick={() => onUpdateProduct(item.id)}
                     disabled={!canInteract || loadingStates.edit[item.id]}
-                    className="flex items-center justify-center gap-2 py-3 text-xs font-semibold text-slate-600 hover:bg-slate-50 hover:text-blue-600 transition-colors disabled:opacity-50 rounded-bl-xl"
+                    variant="ghost"
+                    size="sm"
+                    className="w-full h-full rounded-none rounded-bl-xl py-3 text-xs font-semibold text-slate-600 hover:text-blue-600"
                 >
                     <Settings2 className="w-3.5 h-3.5" />
                     Edit
-                </button>
-                <button
+                </Button>
+                <Button
                     type="button"
                     onClick={() => (item.hidden ? onUnhideProduct(item.id) : onHideProduct(item.id))}
                     disabled={item.hidden ? loadingStates.unhide[item.id] : loadingStates.hide[item.id]}
-                    className={`flex items-center justify-center gap-2 py-3 text-xs font-semibold transition-colors disabled:opacity-50 rounded-br-xl ${
+                    variant="ghost"
+                    size="sm"
+                    className={`w-full h-full rounded-none rounded-br-xl py-3 text-xs font-semibold ${
                         item.hidden 
                         ? "text-amber-600 hover:bg-amber-50" 
-                        : "text-slate-600 hover:bg-slate-50 hover:text-rose-600"
+                        : "text-slate-600 hover:text-rose-600"
                     }`}
                 >
                     {item.hidden ? <ArchiveRestore className="w-3.5 h-3.5" /> : <Archive className="w-3.5 h-3.5" />}
                     {item.hidden ? "Restore" : "Archive"}
-                </button>
+                </Button>
             </div>
         </div>
     );

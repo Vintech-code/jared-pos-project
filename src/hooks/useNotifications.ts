@@ -9,9 +9,19 @@ export const useNotifications = () => {
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
 
+  const withRetry = async <T>(fn: () => Promise<T>, retries = 2, delayMs = 500): Promise<T> => {
+    try {
+      return await fn();
+    } catch (error) {
+      if (retries <= 0) throw error;
+      await new Promise(res => setTimeout(res, delayMs));
+      return withRetry(fn, retries - 1, delayMs * 2);
+    }
+  };
+
   const fetchNotifications = async () => {
     try {
-      const response = await notificationService.getNotifications();
+      const response = await withRetry(() => notificationService.getNotifications());
       setNotifications(response.notifications || []);
       setUnreadCount(response.unread_count || 0);
     } catch (error) {

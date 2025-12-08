@@ -5,7 +5,6 @@ import 'bootstrap/dist/css/bootstrap.min.css';
 import './assets/css/style.css';
 import './index.css';
 {/*Main*/}
-import Dashboard from './pages/Dashboard';
 
 {/*Pages*/}
 import HomePage from './pages/homepage';
@@ -22,6 +21,7 @@ import CustomerAdd from './pages/CustomerInfo/CustomerAdd';
 import { UserProvider } from './contexts/UserContext';
 import { SidebarProvider } from './contexts/SidebarContext';
 import AddProductsToCustomer from './pages/CustomerInfo/AddProductsToCustomer';
+import Dashboard from './pages/Dashboard';
 
 
 createRoot(document.getElementById('root')!).render(

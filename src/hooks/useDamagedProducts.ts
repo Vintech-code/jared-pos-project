@@ -25,10 +25,20 @@ export const useDamagedProducts = () => {
   const [inventorySnapshot, setInventorySnapshot] = useState<InventoryProduct[]>([]);
   const [isInventoryLoading, setIsInventoryLoading] = useState(false);
 
+  const withRetry = useCallback(async <T>(fn: () => Promise<T>, retries = 2, delayMs = 500): Promise<T> => {
+    try {
+      return await fn();
+    } catch (error) {
+      if (retries <= 0) throw error;
+      await new Promise(res => setTimeout(res, delayMs));
+      return withRetry(fn, retries - 1, delayMs * 2);
+    }
+  }, []);
+
   const fetchDamagedProducts = useCallback(async () => {
     try {
       setIsLoading(true);
-      const products = await damagedProductsService.fetchDamagedProducts();
+      const products = await withRetry(() => damagedProductsService.fetchDamagedProducts());
       setDamagedProducts(products);
     } catch (error) {
       console.error("Error fetching damaged products:", error);
@@ -36,12 +46,12 @@ export const useDamagedProducts = () => {
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [withRetry]);
 
   const fetchInventorySnapshot = useCallback(async () => {
     try {
       setIsInventoryLoading(true);
-      const products = await inventoryService.fetchProducts();
+			const products = await withRetry(() => inventoryService.fetchProducts());
       setInventorySnapshot(products);
     } catch (error) {
       console.error("Error fetching inventory:", error);
@@ -49,7 +59,7 @@ export const useDamagedProducts = () => {
     } finally {
       setIsInventoryLoading(false);
     }
-  }, []);
+  }, [withRetry]);
 
   useEffect(() => {
     fetchDamagedProducts();
@@ -72,8 +82,15 @@ export const useDamagedProducts = () => {
   const uniqueProducts = damagedProductsService.aggregateDamagedProducts(damagedProducts).length;
   
   // Separate counts for Admin and Customer damages
-  const adminDamages = damagedProducts.filter(p => p.customer_name.includes("Admin") || p.customer_name.includes("Internal"));
-  const customerDamages = damagedProducts.filter(p => !p.customer_name.includes("Admin") && !p.customer_name.includes("Internal"));
+  const adminDamages = damagedProducts.filter((p) => {
+    const name = (p.customer_name || '').toLowerCase();
+    return name.includes('admin') || name.includes('internal');
+  });
+
+  const customerDamages = damagedProducts.filter((p) => {
+    const name = (p.customer_name || '').toLowerCase();
+    return !name.includes('admin') && !name.includes('internal');
+  });
   const adminCount = adminDamages.length;
   const customerCount = customerDamages.length;
   const adminTotalQty = adminDamages.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
