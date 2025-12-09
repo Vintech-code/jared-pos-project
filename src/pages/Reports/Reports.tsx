@@ -1,4 +1,4 @@
-import React from "react";
+import React, { lazy, Suspense, useMemo } from "react";
 import { Download, Printer, FileText, BarChart2, AlertTriangle, UserPlus, PackagePlus } from "lucide-react";
 import Breadcrumb from "../../components/breadcrumbs";
 import PageLayout from "../../components/PageLayout";
@@ -7,17 +7,28 @@ import 'react-toastify/dist/ReactToastify.css';
 import '../../ReportsCSS/reports.css';
 import { useReports } from "../../hooks/useReports";
 import ReportFilters from "../../components/ReportsPages/ReportFilters";
-import InventoryReport from "../../components/ReportsPages/InventoryReport";
-import SalesReportComponent from "../../components/ReportsPages/SalesReport";
-import DamagedReport from "../../components/ReportsPages/DamagedReport";
-import NewProductsReport from "../../components/ReportsPages/NewProductsReport";
-import NewCustomersReport from "../../components/ReportsPages/NewCustomersReport";
 import ScrollToTopButton from "../../components/ScrollToTopButton";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-const Reports: React.FC = () => {
+const InventoryReport = lazy(() => import("../../components/ReportsPages/InventoryReport"));
+const SalesReportComponent = lazy(() => import("../../components/ReportsPages/SalesReport"));
+const DamagedReport = lazy(() => import("../../components/ReportsPages/DamagedReport"));
+const NewProductsReport = lazy(() => import("../../components/ReportsPages/NewProductsReport"));
+const NewCustomersReport = lazy(() => import("../../components/ReportsPages/NewCustomersReport"));
+
+const queryClient = new QueryClient();
+
+const SkeletonBlock = ({ height = "12rem" }: { height?: string }) => (
+  <div className="w-full bg-gray-100 rounded-xl animate-pulse" style={{ minHeight: height }} />
+);
+
+const ReportsContent: React.FC = () => {
   const {
     activeTab,
     loading,
+    page,
+    pageSize,
+    totalItems,
     dateRange,
     timeFilter,
     reportTitle,
@@ -29,6 +40,8 @@ const Reports: React.FC = () => {
     filteredDamagedData,
     filteredNewCustomers,
     filteredNewProducts,
+    paginatedData,
+    anyError,
     categories,
     stockStatusCounts,
     inventoryValue,
@@ -41,14 +54,55 @@ const Reports: React.FC = () => {
     setCategoryFilter,
     setStockStatusFilter,
     setSearchQuery,
+    setPage,
     handleTabChange,
     generatePDF,
     getTimeFilterLabel,
   } = useReports();
 
+  const totalPages = useMemo(() => Math.max(1, Math.ceil(totalItems / pageSize)), [totalItems, pageSize]);
+  const pageLabel = useMemo(() => `${(page - 1) * pageSize + 1}-${Math.min(page * pageSize, totalItems)} of ${totalItems || 0}`, [page, pageSize, totalItems]);
+
+  const renderReport = () => {
+    if (loading) return <SkeletonBlock height="18rem" />;
+    if (anyError) return <div className="text-red-600 font-semibold">Failed to load report data.</div>;
+
+    switch (activeTab) {
+      case "inventory":
+        return (
+          <InventoryReport
+            data={paginatedData as typeof filteredInventoryData}
+            inventoryValue={inventoryValue}
+            stockStatusCounts={stockStatusCounts}
+          />
+        );
+      case "sales":
+        return (
+          <SalesReportComponent
+            data={paginatedData as typeof filteredSalesData}
+            totalSales={totalSales}
+          />
+        );
+      case "damaged":
+        return (
+          <DamagedReport
+            data={paginatedData as typeof filteredDamagedData}
+            totalDamaged={totalDamaged}
+            aggregatedDamaged={aggregatedDamaged}
+            groupedDamaged={groupedDamaged}
+          />
+        );
+      case "newProducts":
+        return <NewProductsReport data={paginatedData as typeof filteredNewProducts} />;
+      case "newCustomers":
+      default:
+        return <NewCustomersReport data={paginatedData as typeof filteredNewCustomers} timeFilter={timeFilter} />;
+    }
+  };
+
   return (
     <PageLayout className="p-3 sm:p-5 animate-slideInUp">
-      <ToastContainer position="top-right" autoClose={3000} />
+      <ToastContainer position="top-right" autoClose={3000} />  
       <div className="container-fluid">
           {/* Breadcrumb */}
             <Breadcrumb 
@@ -204,34 +258,44 @@ const Reports: React.FC = () => {
                 )}
               </div>
 
-              {activeTab === "inventory" ? (
-                <InventoryReport
-                  data={filteredInventoryData}
-                  inventoryValue={inventoryValue}
-                  stockStatusCounts={stockStatusCounts}
-                />
-              ) : activeTab === "sales" ? (
-                <SalesReportComponent
-                  data={filteredSalesData}
-                  totalSales={totalSales}
-                />
-              ) : activeTab === "damaged" ? (
-                <DamagedReport
-                  data={filteredDamagedData}
-                  totalDamaged={totalDamaged}
-                  aggregatedDamaged={aggregatedDamaged}
-                  groupedDamaged={groupedDamaged}
-                />
-              ) : activeTab === "newProducts" ? (
-                <NewProductsReport data={filteredNewProducts} />
-              ) : (
-                <NewCustomersReport data={filteredNewCustomers} timeFilter={timeFilter} />
-              )}
+              <Suspense fallback={<SkeletonBlock height="16rem" />}>
+                {renderReport()}
+              </Suspense>
+              <div className="flex items-center justify-between pt-6">
+                <span className="text-sm text-gray-500">{pageLabel}</span>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => setPage(Math.max(1, page - 1))}
+                    disabled={page === 1}
+                    className="px-3 py-1 rounded-md border text-sm disabled:opacity-50"
+                  >
+                    Prev
+                  </button>
+                  <span className="text-sm font-medium">{page} / {totalPages}</span>
+                  <button
+                    onClick={() => setPage(Math.min(totalPages, page + 1))}
+                    disabled={page === totalPages}
+                    className="px-3 py-1 rounded-md border text-sm disabled:opacity-50"
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
       </div>
       <ScrollToTopButton />
     </PageLayout>
+  );
+};
+
+const MemoizedReportsContent = React.memo(ReportsContent);
+
+const Reports: React.FC = () => {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <MemoizedReportsContent />
+    </QueryClientProvider>
   );
 };
 

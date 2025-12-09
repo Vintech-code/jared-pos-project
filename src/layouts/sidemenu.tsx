@@ -85,30 +85,6 @@ function Sidemenu() {
                 
                     <nav className="main-menu-container nav nav-pills flex-col sub-open">
                         <ul className="main-menu" style={{ padding: '8px' }}>
-                             
-                            <li
-                                onMouseEnter={() => setHovered('adminprofile')}
-                                onMouseLeave={() => setHovered(null)}
-                                style={hovered === 'adminprofile' ? { ...menuItemStyle, ...hoverEffect } : menuItemStyle}
-                                onClick={() => setIsMobileMenuOpen(false)}
-                                title={isSidebarCollapsed ? 'Profile' : ''}
-                            >
-                                <Link
-                                    to='/admin'
-                                    className={`side-menu__item ${(isSidebarCollapsed && !isMobileMenuOpen) ? 'flex flex-col items-center justify-center' : 'flex items-center gap-2'}`}
-                                    style={{ color: 'inherit', width: '100%', padding: (isSidebarCollapsed && !isMobileMenuOpen) ? '12px 0' : undefined }}
-                                >
-                                    <i
-                                        className="side-menu__icon bi bi-person-circle"
-                                        style={{ color: '#fff', fontSize: (isSidebarCollapsed && !isMobileMenuOpen) ? '24px' : '16px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                                    ></i>
-                                    {(!isSidebarCollapsed || isMobileMenuOpen) && (
-                                        <span className="side-menu__label text-sm sm:text-base" style={{ color: '#fff' }}>
-                                            Profile
-                                        </span>
-                                    )}
-                                </Link>
-                            </li>
                             <li
                                 onMouseEnter={() => setHovered('dashboard')}
                                 onMouseLeave={() => setHovered(null)}
@@ -227,6 +203,29 @@ function Sidemenu() {
                                     {(!isSidebarCollapsed || isMobileMenuOpen) && (
                                         <span className="side-menu__label text-sm sm:text-base" style={{ color: '#fff' }}>
                                             Reports
+                                        </span>
+                                    )}
+                                </Link>
+                            </li>
+                            <li
+                                onMouseEnter={() => setHovered('activitylogs')}
+                                onMouseLeave={() => setHovered(null)}
+                                style={hovered === 'activitylogs' ? { ...menuItemStyle, ...hoverEffect } : menuItemStyle}
+                                onClick={() => setIsMobileMenuOpen(false)}
+                                title={isSidebarCollapsed ? 'ActivityLogs' : ''}
+                            >
+                                <Link
+                                    to='/activitylogs'
+                                    className={`side-menu__item ${(isSidebarCollapsed && !isMobileMenuOpen) ? 'flex flex-col items-center justify-center' : 'flex items-center gap-2'}`}
+                                    style={{ color: 'inherit', width: '100%', padding: (isSidebarCollapsed && !isMobileMenuOpen) ? '12px 0' : undefined }}
+                                >
+                                    <i
+                                        className="side-menu__icon bi bi-clipboard-data"
+                                        style={{ color: '#fff', fontSize: (isSidebarCollapsed && !isMobileMenuOpen) ? '24px' : '16px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                                    ></i>
+                                    {(!isSidebarCollapsed || isMobileMenuOpen) && (
+                                        <span className="side-menu__label text-sm sm:text-base" style={{ color: '#fff' }}>
+                                            Activity Logs
                                         </span>
                                     )}
                                 </Link>

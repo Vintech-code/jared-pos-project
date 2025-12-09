@@ -101,21 +101,21 @@ class DamagedProductsService {
    * Aggregate damaged products by product name and unit
    */
   aggregateDamagedProducts(products: DamagedProduct[]): DamagedProduct[] {
-    const aggregated = products.reduce((acc, product) => {
-      const existingProduct = acc.find(p => 
-        p.product_name === product.product_name && 
-        p.unit_of_measurement === product.unit_of_measurement
-      );
-      
-      if (existingProduct) {
-        existingProduct.quantity = (parseInt(existingProduct.quantity) + parseInt(product.quantity)).toString();
-      } else {
-        acc.push({...product});
-      }
-      return acc;
-    }, [] as DamagedProduct[]);
+    const aggregatedMap = new Map<string, DamagedProduct>();
 
-    return aggregated;
+    for (const product of products) {
+      const key = `${product.product_name}__${product.unit_of_measurement}`;
+      const existing = aggregatedMap.get(key);
+
+      if (existing) {
+        const nextQty = (parseInt(existing.quantity) || 0) + (parseInt(product.quantity) || 0);
+        aggregatedMap.set(key, { ...existing, quantity: String(nextQty) });
+      } else {
+        aggregatedMap.set(key, { ...product });
+      }
+    }
+
+    return Array.from(aggregatedMap.values());
   }
 
   /**

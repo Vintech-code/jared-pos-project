@@ -4,6 +4,7 @@ import { toast } from 'react-toastify';
 import Swal from 'sweetalert2';
 import { damagedProductsService, DamagedProduct } from '../services/damagedProductsService';
 import inventoryService, { Product as InventoryProduct } from '../services/inventoryService';
+import { useDamagedRecordFilters } from './useDamagedRecordFilters';
 
 type EnrichedDamagedProduct = DamagedProduct & {
   quantityNumber: number;
@@ -21,9 +22,38 @@ export const useDamagedProducts = () => {
   const [selectedType, setSelectedType] = useState<"all" | "customer" | "admin">("all");
   const [expandedCustomer, setExpandedCustomer] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [refundingItems, setRefundingItems] = useState<Record<string, boolean>>({});
   const [inventorySnapshot, setInventorySnapshot] = useState<InventoryProduct[]>([]);
-  const [isInventoryLoading, setIsInventoryLoading] = useState(false);
+  const [isInventoryLoading] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+  const pageSize = 12;
+
+  const CACHE_KEYS = {
+    damaged: 'damaged-products-cache-v1',
+    inventory: 'inventory-snapshot-cache-v1',
+  } as const;
+  const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
+
+  const loadCache = useCallback(<T,>(key: string): T | null => {
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed.timestamp || Date.now() - parsed.timestamp > CACHE_TTL_MS) return null;
+      return parsed.data as T;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  const saveCache = useCallback((key: string, data: unknown) => {
+    try {
+      localStorage.setItem(key, JSON.stringify({ timestamp: Date.now(), data }));
+    } catch {
+      /* ignore quota errors */
+    }
+  }, []);
 
   const withRetry = useCallback(async <T>(fn: () => Promise<T>, retries = 2, delayMs = 500): Promise<T> => {
     try {
@@ -35,66 +65,108 @@ export const useDamagedProducts = () => {
     }
   }, []);
 
-  const fetchDamagedProducts = useCallback(async () => {
+  const fetchAll = useCallback(async (force = false) => {
     try {
-      setIsLoading(true);
-      const products = await withRetry(() => damagedProductsService.fetchDamagedProducts());
+      let cachedDamaged: DamagedProduct[] | null = null;
+      let cachedInventory: InventoryProduct[] | null = null;
+
+      if (!force) {
+        cachedDamaged = loadCache<DamagedProduct[]>(CACHE_KEYS.damaged);
+        cachedInventory = loadCache<InventoryProduct[]>(CACHE_KEYS.inventory);
+
+        if (cachedDamaged) setDamagedProducts(cachedDamaged);
+        if (cachedInventory) setInventorySnapshot(cachedInventory);
+
+        if (cachedDamaged || cachedInventory) {
+          setIsLoading(false);
+          setIsRefreshing(true);
+        }
+      }
+
+      if (!cachedDamaged || !cachedInventory || force) {
+        setIsLoading(!cachedDamaged && !cachedInventory);
+        setIsRefreshing(Boolean(cachedDamaged || cachedInventory));
+      }
+
+      const [products, inventory] = await Promise.all([
+        withRetry(() => damagedProductsService.fetchDamagedProducts()),
+        withRetry(() => inventoryService.fetchProducts()),
+      ]);
+
       setDamagedProducts(products);
+      setInventorySnapshot(inventory);
+      saveCache(CACHE_KEYS.damaged, products);
+      saveCache(CACHE_KEYS.inventory, inventory);
     } catch (error) {
       console.error("Error fetching damaged products:", error);
       toast.error("Failed to load damaged products");
     } finally {
       setIsLoading(false);
+      setIsRefreshing(false);
     }
-  }, [withRetry]);
-
-  const fetchInventorySnapshot = useCallback(async () => {
-    try {
-      setIsInventoryLoading(true);
-			const products = await withRetry(() => inventoryService.fetchProducts());
-      setInventorySnapshot(products);
-    } catch (error) {
-      console.error("Error fetching inventory:", error);
-      toast.error("Failed to load inventory snapshot");
-    } finally {
-      setIsInventoryLoading(false);
-    }
-  }, [withRetry]);
+  }, [CACHE_KEYS.damaged, CACHE_KEYS.inventory, loadCache, saveCache, withRetry]);
 
   useEffect(() => {
-    fetchDamagedProducts();
-    fetchInventorySnapshot();
-  }, [fetchDamagedProducts, fetchInventorySnapshot]);
+    fetchAll(false);
+  }, [fetchAll]);
 
   // Computed values
-  const typeFilteredProducts = selectedType === "all" 
-    ? damagedProducts 
-    : selectedType === "admin"
-    ? damagedProducts.filter(p => p.customer_name.includes("Admin") || p.customer_name.includes("Internal"))
-    : damagedProducts.filter(p => !p.customer_name.includes("Admin") && !p.customer_name.includes("Internal"));
+  const typeFilteredProducts = useMemo(() => {
+    if (selectedType === "all") return damagedProducts;
+    const isAdmin = (name: string) => {
+      const lower = (name || '').toLowerCase();
+      return lower.includes("admin") || lower.includes("internal");
+    };
+    return damagedProducts.filter((p) => isAdmin(p.customer_name) === (selectedType === "admin"));
+  }, [damagedProducts, selectedType]);
 
-  const filteredProducts = damagedProductsService.filterByCustomerName(typeFilteredProducts, searchQuery);
-  const totalDamage = damagedProductsService.calculateTotalDamage(damagedProducts);
-  const groupedCustomers = damagedProductsService.groupProductsByCustomer(filteredProducts);
-  const aggregatedProducts = damagedProductsService.aggregateDamagedProducts(filteredProducts);
-  const customersAffected = damagedProductsService.groupProductsByCustomer(damagedProducts).length;
-  const totalRecords = damagedProducts.length;
-  const uniqueProducts = damagedProductsService.aggregateDamagedProducts(damagedProducts).length;
+  const filteredProducts = useMemo(
+    () => damagedProductsService.filterByCustomerName(typeFilteredProducts, searchQuery),
+    [searchQuery, typeFilteredProducts]
+  );
+
+  const totalDamage = useMemo(
+    () => damagedProductsService.calculateTotalDamage(damagedProducts),
+    [damagedProducts]
+  );
+
+  const groupedCustomers = useMemo(
+    () => damagedProductsService.groupProductsByCustomer(filteredProducts),
+    [filteredProducts]
+  );
+
+  const aggregatedProducts = useMemo(
+    () => damagedProductsService.aggregateDamagedProducts(filteredProducts),
+    [filteredProducts]
+  );
+
+  const customersAffected = useMemo(
+    () => damagedProductsService.groupProductsByCustomer(damagedProducts).length,
+    [damagedProducts]
+  );
+
+  const totalRecords = useMemo(() => damagedProducts.length, [damagedProducts]);
+
+  const uniqueProducts = useMemo(
+    () => damagedProductsService.aggregateDamagedProducts(damagedProducts).length,
+    [damagedProducts]
+  );
   
   // Separate counts for Admin and Customer damages
-  const adminDamages = damagedProducts.filter((p) => {
+  const adminDamages = useMemo(() => damagedProducts.filter((p) => {
     const name = (p.customer_name || '').toLowerCase();
     return name.includes('admin') || name.includes('internal');
-  });
+  }), [damagedProducts]);
 
-  const customerDamages = damagedProducts.filter((p) => {
+  const customerDamages = useMemo(() => damagedProducts.filter((p) => {
     const name = (p.customer_name || '').toLowerCase();
     return !name.includes('admin') && !name.includes('internal');
-  });
-  const adminCount = adminDamages.length;
-  const customerCount = customerDamages.length;
-  const adminTotalQty = adminDamages.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
-  const customerTotalQty = customerDamages.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
+  }), [damagedProducts]);
+
+  const adminCount = useMemo(() => adminDamages.length, [adminDamages]);
+  const customerCount = useMemo(() => customerDamages.length, [customerDamages]);
+  const adminTotalQty = useMemo(() => adminDamages.reduce((sum, item) => sum + Number(item.quantity || 0), 0), [adminDamages]);
+  const customerTotalQty = useMemo(() => customerDamages.reduce((sum, item) => sum + Number(item.quantity || 0), 0), [customerDamages]);
 
   const inventoryIndex = useMemo(() => {
     const map = new Map<string, InventoryProduct>();
@@ -163,6 +235,41 @@ export const useDamagedProducts = () => {
       return sum + unitPrice * Number(product.quantity || 0);
     }, 0);
   }, [damagedProducts, inventoryIndex]);
+
+  const { recordsView } = useDamagedRecordFilters({
+    records: filteredProducts,
+    inventorySnapshot,
+    selectedType,
+    selectedReason: 'all',
+    selectedAction: 'all',
+    searchQuery,
+  });
+
+  const totalPages = useMemo(() => Math.ceil(recordsView.length / pageSize), [recordsView.length, pageSize]);
+  const paginatedRecords = useMemo(() => {
+    const start = (currentPage - 1) * pageSize;
+    return recordsView.slice(start, start + pageSize);
+  }, [currentPage, pageSize, recordsView]);
+
+  const staticMetrics = useMemo(() => ({
+    totalDamage,
+    totalDamageValue,
+    customersAffected,
+    totalRecords,
+    uniqueProducts,
+    adminCount,
+    customerCount,
+    adminTotalQty,
+    customerTotalQty,
+  }), [adminCount, adminTotalQty, customerCount, customerTotalQty, customersAffected, totalDamage, totalDamageValue, totalRecords, uniqueProducts]);
+
+  const dynamicMetrics = useMemo(() => ({
+    filteredCount: recordsView.length,
+    groupedCustomers,
+    aggregatedProducts,
+    topDamageDrivers,
+    lowStockImpacts,
+  }), [aggregatedProducts, groupedCustomers, lowStockImpacts, recordsView.length, topDamageDrivers]);
 
   // Handlers
   const handleSearchChange = (value: string) => {
@@ -258,7 +365,7 @@ export const useDamagedProducts = () => {
       }
       
       // Refresh the damaged products list
-      await fetchDamagedProducts();
+      await fetchAll(true);
     } catch (error: any) {
       console.error("Error processing refund:", error);
       
@@ -287,7 +394,7 @@ export const useDamagedProducts = () => {
       
       // Refresh list in case of already refunded error
       if (errorMessage.includes('already been refunded')) {
-        await fetchDamagedProducts();
+        await fetchAll(true);
       }
     } finally {
       setRefundingItems(prev => ({ ...prev, [damagedProduct.id!]: false }));
@@ -302,27 +409,24 @@ export const useDamagedProducts = () => {
     selectedType,
     expandedCustomer,
     isLoading,
+    isRefreshing,
     refundingItems,
     
     // Computed values
     filteredProducts,
     enrichedRecords,
-    totalDamage,
-    totalDamageValue,
-    groupedCustomers,
-    aggregatedProducts,
     enrichedAggregatedProducts,
     topDamageDrivers,
     lowStockImpacts,
-    customersAffected,
-    totalRecords,
-    uniqueProducts,
-    adminCount,
-    customerCount,
-    adminTotalQty,
-    customerTotalQty,
     inventorySnapshot,
     isInventoryLoading,
+    recordsView,
+    paginatedRecords,
+    totalPages,
+    staticMetrics,
+    dynamicMetrics,
+    currentPage,
+    pageSize,
     
     // Handlers
     handleSearchChange,
@@ -331,8 +435,10 @@ export const useDamagedProducts = () => {
     handleToggleCustomer,
     handleNavigateToRecord,
     handleRefundProduct,
-    fetchDamagedProducts,
-    fetchInventorySnapshot,
+    fetchDamagedProducts: () => fetchAll(true),
+    fetchInventorySnapshot: () => fetchAll(true),
+    refresh: () => fetchAll(true),
+    setCurrentPage,
     navigate
   };
 };

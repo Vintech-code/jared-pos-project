@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState, useMemo, useCallback } from "react";
 import { useNavigate, useParams, useLocation } from "react-router-dom";
 import { useReactToPrint } from "react-to-print";
 import Breadcrumb from "../../components/breadcrumbs";
@@ -9,171 +9,9 @@ import useAddProductsToCustomer from "../../hooks/useAddProductsToCustomer";
 import { ProductOption, customerService } from "../../services/customerService";
 import { showSuccess, showError, showConfirm, showLoading, closeAlert } from "../../utils/sweetalert";
 import Button from "../../components/ui/Button";
-
-const getStockTheme = (stock: number) => {
-  if (stock <= 0) {
-    return {
-      card: "bg-gradient-to-br from-slate-200 to-white border-slate-200",
-      badge: "bg-slate-900 text-white",
-      price: "text-slate-900",
-      hoverBorder: "group-hover:border-slate-400",
-      shadow: "group-hover:shadow-slate-300/50",
-    };
-  }
-  if (stock <= 10) {
-    return {
-      card: "bg-gradient-to-br from-red-200 to-white border-red-200",
-      badge: "bg-white text-red-600 ring-1 ring-red-200",
-      price: "text-red-600",
-      hoverBorder: "group-hover:border-red-400",
-      shadow: "group-hover:shadow-red-300/50",
-    };
-  }
-  if (stock <= 20) {
-    return {
-      card: "bg-gradient-to-br from-amber-200 to-white border-amber-200",
-      badge: "bg-white text-amber-500 ring-1 ring-amber-200",
-      price: "text-amber-600",
-      hoverBorder: "group-hover:border-amber-400",
-      shadow: "group-hover:shadow-amber-300/50",
-    };
-  }
-  return {
-    card: "bg-gradient-to-br from-emerald-200 to-white border-emerald-200",
-    badge: "bg-white text-emerald-600 ring-1 ring-emerald-200",
-    price: "text-emerald-600",
-    hoverBorder: "group-hover:border-emerald-400",
-    shadow: "group-hover:shadow-emerald-300/50",
-  };
-};
-
-interface ProductCardProps {
-  item: ProductOption;
-  gridSelectedVariants: Record<string, string>;
-  setGridSelectedVariants: React.Dispatch<React.SetStateAction<Record<string, string>>>;
-  handleCardClick: (item: ProductOption, variantId: string) => void;
-  getVariantDetails: (productId: string, variantId?: string) => { price: number; stock: number; unit: string };
-  getStockStatus: (stock: number) => { label: string; badgeClass: string; isDisabled: boolean };
-}
-
-const ProductCard: React.FC<ProductCardProps> = ({
-  item,
-  gridSelectedVariants,
-  setGridSelectedVariants,
-  handleCardClick,
-  getVariantDetails,
-  getStockStatus,
-}) => {
-  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const dropdownRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-        setIsDropdownOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
-
-  const selectedVariantId =
-    gridSelectedVariants[item.value] || item.variants.find((variant) => variant.isDefault)?.id || item.variants[0]?.id;
-  const { price, stock, unit: unitLabel } = getVariantDetails(item.value, selectedVariantId);
-  const status = getStockStatus(stock);
-  const isDisabled = item.isDisabled;
-  const categoryTheme = getStockTheme(stock);
-  const selectedVariant = item.variants.find((variant) => variant.id === selectedVariantId);
-
-  return (
-    <div
-      onClick={() => !isDisabled && selectedVariantId && handleCardClick(item, selectedVariantId)}
-      className={`group ${categoryTheme.card} rounded-2xl border shadow-sm hover:shadow-2xl hover:-translate-y-2 ${categoryTheme.hoverBorder} ${categoryTheme.shadow} transition-all duration-300 ease-out flex flex-col h-[300px] relative text-left ${isDisabled ? "opacity-60 grayscale cursor-not-allowed" : "cursor-pointer active:scale-[0.97] active:ring-4 active:ring-blue-500/10"}`}
-    >
-      <div className="h-36 w-full bg-white/40 relative rounded-t-2xl overflow-hidden flex items-center justify-center shrink-0 backdrop-blur-sm">
-        {item.imageUrl ? (
-          <img
-            src={item.imageUrl}
-            alt={item.label}
-            className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110 mix-blend-multiply"
-          />
-        ) : (
-          <div className="w-full h-full flex items-center justify-center">
-            <div className={`absolute inset-0 opacity-20 ${categoryTheme.badge.replace("text-", "bg-")}`}></div>
-            <span className={`text-4xl font-black opacity-30 uppercase ${categoryTheme.price}`}>
-              {item.label.substring(0, 2)}
-            </span>
-          </div>
-        )}
-        <div
-          className={`absolute top-3 right-3 px-3 py-1 text-[11px] font-bold uppercase tracking-wide rounded-lg shadow-sm backdrop-blur-md ${status.badgeClass}`}
-        >
-          {stock} {unitLabel}
-        </div>
-      </div>
-
-      <div className="p-4 flex flex-col flex-1 bg-white/60 backdrop-blur-sm rounded-b-2xl relative">
-        <div className="min-h-0 mb-2">
-          <h3 className="text-base font-bold text-slate-800 leading-tight line-clamp-2 mb-1 group-hover:text-blue-700 transition-colors">
-            {item.label}
-          </h3>
-          <p className="text-xs text-slate-500 font-bold uppercase tracking-wider opacity-80">{item.category}</p>
-        </div>
-
-        <div className="mt-auto flex items-end justify-between gap-2">
-          <div className={`font-extrabold text-2xl leading-none tracking-tight ${categoryTheme.price}`}>
-            {price > 0 ? `₱${price.toLocaleString()}` : "-"}
-          </div>
-
-          {item.variants.length > 1 && (
-            <div className="relative" ref={dropdownRef} onClick={(event) => event.stopPropagation()}>
-              <Button
-                onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-                variant="secondary"
-                size="sm"
-                className={`flex items-center gap-2 hover:border-blue-400 text-xs font-bold py-2 px-3 shadow-sm hover:shadow-md ${isDropdownOpen ? "ring-2 ring-blue-100 border-blue-500" : ""}`}
-              >
-                <span>{selectedVariant?.unit}</span>
-                <svg
-                  className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-300 ${isDropdownOpen ? "rotate-180 text-blue-500" : ""}`}
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                >
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M19 9l-7 7-7-7" />
-                </svg>
-              </Button>
-
-              <div
-                className={`absolute bottom-full right-0 mb-2 w-40 bg-white rounded-xl shadow-xl border border-slate-100 overflow-hidden z-20 origin-bottom-right transition-all duration-200 ${isDropdownOpen ? "opacity-100 scale-100 translate-y-0" : "opacity-0 scale-95 translate-y-2 pointer-events-none"}`}
-              >
-                <div className="max-h-48 overflow-y-auto custom-scrollbar p-1.5">
-                  {item.variants.map((variant) => (
-                    <div
-                      key={variant.id}
-                      onClick={() => {
-                        setGridSelectedVariants((prev) => ({ ...prev, [item.value]: variant.id }));
-                        setIsDropdownOpen(false);
-                      }}
-                      className={`px-3 py-2.5 rounded-lg text-xs font-bold cursor-pointer transition-colors flex justify-between items-center mb-1 last:mb-0 ${selectedVariantId === variant.id ? "bg-blue-50 text-blue-700" : "text-slate-600 hover:bg-slate-50"}`}
-                    >
-                      <span>{variant.unit}</span>
-                      {selectedVariantId === variant.id && (
-                        <svg className="w-3.5 h-3.5 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
-                        </svg>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-};
+import ProductCard from "../../components/Customer/ProductCard";
+import CartItemRow from "../../components/Customer/CartItemRow";
+import CartSummary from "../../components/Customer/CartSummary";
 
 type CustomerInfo = {
   name: string;
@@ -275,7 +113,7 @@ const AddProductsToCustomer: React.FC = () => {
     }
   }, [products, handleProductChange]);
 
-  const getVariantDetails = (productId: string, variantId?: string) => {
+  const getVariantDetails = useCallback((productId: string, variantId?: string) => {
     if (!productId) return { price: 0, stock: 0, unit: "" };
     const product = allProducts.find((item) => item.value === productId);
     if (!product) return { price: 0, stock: 0, unit: "" };
@@ -286,16 +124,16 @@ const AddProductsToCustomer: React.FC = () => {
       stock: variant?.quantity ?? defaultVariant?.quantity ?? 0,
       unit: variant?.unit ?? defaultVariant?.unit ?? product.unit,
     };
-  };
+  }, [allProducts]);
 
-  const getStockStatus = (stock: number) => {
+  const getStockStatus = useCallback((stock: number) => {
     if (stock <= 0) return { label: "Out of Stock", badgeClass: "bg-slate-900 text-white ring-1 ring-slate-900", isDisabled: true };
     if (stock <= 10) return { label: "Critical Stock", badgeClass: "bg-white text-red-600 ring-1 ring-red-200", isDisabled: false };
     if (stock <= 20) return { label: "Low Stock", badgeClass: "bg-white text-amber-500 ring-1 ring-amber-200", isDisabled: false };
     return { label: "In Stock", badgeClass: "bg-white text-emerald-600 ring-1 ring-emerald-200", isDisabled: false };
-  };
+  }, []);
 
-  const handleCardClick = (item: ProductOption, variantId: string) => {
+  const handleCardClick = useCallback((item: ProductOption, variantId: string) => {
     const { stock } = getVariantDetails(item.value, variantId);
     if (stock <= 0) {
       const variantLabel = item.variants.find((variant) => variant.id === variantId)?.unit || 'selected variant';
@@ -319,34 +157,36 @@ const AddProductsToCustomer: React.FC = () => {
       pendingAddItem.current = { item, variantId };
       addProductRow();
     }
-  };
+  }, [getVariantDetails, products, handleProductChange, addProductRow]);
 
-  const categories = [{ value: "All", label: "All Items" }, ...getCategoryOptions()];
+  const categories = useMemo(() => [{ value: "All", label: "All Items" }, ...getCategoryOptions()], [getCategoryOptions]);
 
-  const filteredCatalog = allProducts.filter((item) => {
-    const matchesCategory = selectedCategory === "All" || item.category === selectedCategory;
-    const matchesSearch = item.label.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesCategory && matchesSearch;
-  });
+  const filteredCatalog = useMemo(() =>
+    allProducts.filter((item) => {
+      const matchesCategory = selectedCategory === "All" || item.category === selectedCategory;
+      const matchesSearch = item.label.toLowerCase().includes(searchQuery.toLowerCase());
+      return matchesCategory && matchesSearch;
+    }),
+  [allProducts, selectedCategory, searchQuery]);
 
-  const validItemCount = products.filter((product) => product.productId).length;
+  const validItemCount = useMemo(() => products.filter((product) => product.productId).length, [products]);
 
-  const formattedPurchaseDate = (() => {
+  const formattedPurchaseDate = useMemo(() => {
     const d = purchaseDate || new Date();
     try {
       return d.toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
     } catch {
       return d.toString();
     }
-  })();
+  }, [purchaseDate]);
 
-  const getPurchaseDateISO = () => {
+  const getPurchaseDateISO = useCallback(() => {
     const d = purchaseDate || new Date();
     const year = d.getFullYear();
     const month = String(d.getMonth() + 1).padStart(2, "0");
     const day = String(d.getDate()).padStart(2, "0");
     return `${year}-${month}-${day}`;
-  };
+  }, [purchaseDate]);
 
   const handleCheckout = async () => {
     setFormMessage(null);
@@ -384,7 +224,7 @@ const AddProductsToCustomer: React.FC = () => {
 
     try {
       showLoading("Saving products", "Please wait while we update records.");
-      await submit(customerId as any, amountPaid, purchaseDate);
+      const reference = await submit(customerId as any, amountPaid, purchaseDate);
       const transactionDate = getPurchaseDateISO();
       const receiptItems = filledProducts.map((product) => {
         const { price, unit } = getVariantDetails(product.productId, product.variantId);
@@ -410,7 +250,7 @@ const AddProductsToCustomer: React.FC = () => {
         },
         products: receiptItems,
         grandTotal: receiptGrandTotal,
-        receiptNumber: `RCP-${customerId || "CUST"}-${Date.now()}`,
+        receiptNumber: reference || `RCP-${customerId || "CUST"}-${Date.now()}`,
         amountPaid: paidAmount,
         change: paidAmount - receiptGrandTotal,
       });
@@ -431,7 +271,7 @@ const AddProductsToCustomer: React.FC = () => {
   };
 
   return (
-    <PageLayout className="p-2 animate-slideInUp bg-slate-100 min-h-screen">
+    <PageLayout className="p-0 bg-slate-50 min-h-screen animate-slideInUp animate-once">
       <div className="max-w-[1920px] mx-auto h-[calc(100vh-1rem)] flex flex-col">
         <div className="mb-1">
           <Breadcrumb
@@ -547,135 +387,32 @@ const AddProductsToCustomer: React.FC = () => {
                   <div className="divide-y divide-slate-100">
                     {products.map((product, index) => {
                       if (!product.productId) return null;
-                      const { price, stock } = getVariantDetails(product.productId, product.variantId);
-                      const unitOptions = getVariantOptions(product.category, product.productId);
                       return (
-                        <div
-                          key={index}
-                          className="group px-4 py-4 hover:bg-slate-50 transition-colors border-b border-slate-50 last:border-0"
-                        >
-                          <div className="flex items-center gap-3">
-                            {/* Product Image */}
-                            <div className="w-10 h-10 rounded-lg bg-slate-100 border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center">
-                              {allProducts.find(p => p.value === product.productId)?.imageUrl ? (
-                                <img 
-                                  src={allProducts.find(p => p.value === product.productId)?.imageUrl} 
-                                  alt={product.productName} 
-                                  className="w-full h-full object-cover" 
-                                />
-                              ) : (
-                                <span className="text-xs font-bold text-slate-400">
-                                  {product.productName?.substring(0, 2).toUpperCase()}
-                                </span>
-                              )}
-                            </div>
-
-                            <div className="flex-1 min-w-0">
-                              <h4 className="font-bold text-slate-800 text-sm leading-tight mb-1">{product.productName}</h4>
-                              <div className="flex items-center gap-2">
-                                <span className="text-xs font-medium text-slate-500 bg-slate-100 px-2 py-0.5 rounded">
-                                  {unitOptions.find((unit) => unit.value === product.variantId)?.label || "Standard"}
-                                </span>
-                                {stock <= 10 && <span className="text-[10px] text-rose-600 font-bold">{stock} left</span>}
-                              </div>
-                            </div>
-
-                            <div className="w-20 shrink-0">
-                              <input
-                                type="number"
-                                value={product.quantity}
-                                onChange={(event) => {
-                                  const val = parseInt(event.target.value);
-                                  if (val > stock) {
-                                    handleProductChange(index, "quantity", stock.toString());
-                                  } else {
-                                    handleProductChange(index, "quantity", event.target.value);
-                                  }
-                                }}
-                                className="w-full bg-slate-50 rounded-lg px-2 py-1.5 text-center font-bold text-sm text-slate-700 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all"
-                                min="1"
-                                max={stock}
-                              />
-                            </div>
-
-                            <div className="text-right shrink-0 min-w-[80px]">
-                              <div className="font-bold text-slate-800 text-sm">
-                                ₱{price.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                              </div>
-                            </div>
-
-                            <Button
-                              onClick={() => removeProductRow(index)}
-                              variant="ghost"
-                              size="sm"
-                              className="text-slate-400 hover:text-rose-500 hover:bg-rose-50 !p-2 shrink-0"
-                              title="Remove"
-                            >
-                              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                              </svg>
-                            </Button>
-                          </div>
-                        </div>
+                        <CartItemRow
+                          key={`${product.productId}-${product.variantId}-${index}`}
+                          product={product}
+                          index={index}
+                          allProducts={allProducts}
+                          getVariantDetails={getVariantDetails}
+                          getVariantOptions={getVariantOptions}
+                          handleProductChange={handleProductChange}
+                          removeProductRow={removeProductRow}
+                        />
                       );
                     })}
                   </div>
                 )}
                 <div ref={(el) => { if (el && products.length > 0) el.scrollIntoView({ behavior: "smooth" }); }}></div>
               </div>
-
-              <div className="p-4 bg-white border-t border-slate-100 shrink-0 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)] z-10">
-                <div className="space-y-3">
-                  <div className="relative">
-                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-lg">₱</span>
-                    <input
-                      type="number"
-                      value={amountPaid}
-                      onChange={(event) => setAmountPaid(event.target.value)}
-                      placeholder="Cash Received"
-                      className="w-full bg-slate-50 rounded-xl py-3 pl-9 pr-4 text-lg font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all"
-                    />
-                  </div>
-                  {errors.amount_paid && <p className="text-rose-500 text-xs ml-1 font-medium">{errors.amount_paid}</p>}
-
-                  <div
-                    className={`transition-all duration-300 overflow-hidden ${
-                      amountPaid && parseFloat(amountPaid) >= calculatedTotal ? "max-h-14 opacity-100" : "max-h-0 opacity-0"
-                    }`}
-                  >
-                    <div className="flex justify-between items-center bg-emerald-50 border border-emerald-100 rounded-lg px-4 py-2">
-                      <span className="text-emerald-600 text-xs font-bold uppercase">Change</span>
-                      <span className="text-emerald-700 font-bold font-mono text-lg">
-                        ₱{(parseFloat(amountPaid || "0") - calculatedTotal).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                      </span>
-                    </div>
-                  </div>
-
-                  <Button
-                    onClick={handleCheckout}
-                    disabled={isSubmitting}
-                    variant="primary"
-                    className="w-full shadow-lg shadow-blue-200 flex justify-between items-center px-6 py-4 h-auto"
-                  >
-                    {isSubmitting ? (
-                      <div className="flex items-center justify-center w-full gap-2">
-                        <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
-                        <span className="font-bold">Processing...</span>
-                      </div>
-                    ) : (
-                      <>
-                        <div className="flex flex-col items-start">
-                          <span className="text-lg font-bold leading-none">Add Products</span>
-                          <span className="text-xs text-blue-100 font-medium">{validItemCount} items</span>
-                        </div>
-                        <span className="text-xl font-extrabold">
-                          ₱{calculatedTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                        </span>
-                      </>
-                    )}
-                  </Button>
-                </div>
-              </div>
+              <CartSummary
+                amountPaid={amountPaid}
+                setAmountPaid={setAmountPaid}
+                calculatedTotal={calculatedTotal}
+                validItemCount={validItemCount}
+                errors={errors}
+                isSubmitting={isSubmitting}
+                onCheckout={handleCheckout}
+              />
             </div>
           </div>
         </div>

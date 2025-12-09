@@ -1,10 +1,9 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useReactToPrint } from 'react-to-print';
 import { 
   customerService, 
-  ProductOption, 
-  CustomerPayload 
+  ProductOption 
 } from '../services/customerService';
 import { showConfirm, showError, showSuccess, showLoading, closeAlert } from '../utils/sweetalert';
 
@@ -51,7 +50,28 @@ export const useCustomerAdd = () => {
   const [showReceipt, setShowReceipt] = useState(false);
   const [receiptData, setReceiptData] = useState<any>(null);
   const [amountPaid, setAmountPaid] = useState<string>("");
-  const [calculatedTotal, setCalculatedTotal] = useState<number>(0);
+  const priceIndex = useMemo(() => {
+    const map = new Map<string, number>();
+    allProducts.forEach((product) => {
+      product.variants.forEach((variant) => {
+        map.set(`${product.value}:${variant.id}`, variant.price);
+      });
+    });
+    return map;
+  }, [allProducts]);
+
+  const calculatedTotal = useMemo(
+    () =>
+      products.reduce((sum, product) => {
+        if (!product.productId || !product.variantId || !product.quantity) {
+          return sum;
+        }
+        const qty = parseFloat(product.quantity) || 0;
+        const price = priceIndex.get(`${product.productId}:${product.variantId}`) || 0;
+        return sum + price * qty;
+      }, 0),
+    [products, priceIndex]
+  );
 
   // Print handler
   const handlePrint = useReactToPrint({
@@ -84,26 +104,6 @@ export const useCustomerAdd = () => {
 
     fetchProducts();
   }, []);
-
-  // Calculate total whenever products change
-  useEffect(() => {
-    const calculateTotal = async () => {
-      const mappedProducts = products
-        .filter((product) => product.productId && product.variantId && product.quantity)
-        .map((product) => ({
-          productId: product.productId,
-          variantId: product.variantId,
-          quantity: product.quantity,
-        }));
-
-      const total = await customerService.calculateTotal(mappedProducts, allProducts);
-      setCalculatedTotal(total);
-    };
-
-    if (products.length > 0 && allProducts.length > 0) {
-      calculateTotal();
-    }
-  }, [products, allProducts]);
 
   // Get filtered products
   const getFilteredProducts = (category: string, unit: string): ProductOption[] => {
@@ -266,94 +266,51 @@ export const useCustomerAdd = () => {
   const handleConfirm = async () => {
     try {
       setIsProcessing(true);
-      showLoading('Saving products...', 'Please wait while we update records.');
+      showLoading('Saving products...', 'Processing purchase and updating inventory...');
       const completedProducts = products.filter(
         (p) => p.productId && p.productName && p.category && p.variantId && p.quantity
       );
-      
-      const inventoryResponse = await customerService.fetchInventory();
-      const inventoryItems = inventoryResponse;
-      
-      // Update inventory quantities
-      await Promise.all(
-        completedProducts.map(async (product) => {
-          const inventoryItem = inventoryItems.find(
-            (item) => item.id === product.productId
-          );
-          
-          if (!inventoryItem) {
-            throw new Error(`Product ${product.productName} not found in inventory`);
-          }
 
-          const variant = inventoryItem.variants.find((v) => v.id === product.variantId);
-          if (!variant) {
-            throw new Error(`Variant not found for ${product.productName}`);
-          }
-
-          const quantityToDeduct = Number(product.quantity);
-          if (isNaN(quantityToDeduct) || quantityToDeduct <= 0) {
-            throw new Error(`Invalid quantity for ${product.productName}`);
-          }
-
-          if (variant.quantity < quantityToDeduct) {
-            throw new Error(`Insufficient stock for ${product.productName}`);
-          }
-
-          await customerService.deductFromInventory(inventoryItem.id, quantityToDeduct, variant.id);
-          
-          await customerService.sendNotification({
-            type: 'product_deducted',
-            message: `Deducted ${quantityToDeduct} ${variant.unitLabel} of ${inventoryItem.name} for customer purchase`,
-            product_id: inventoryItem.id,
-            product_name: inventoryItem.name,
-            quantity: quantityToDeduct
-          });
-        })
-      );
-
-      // Format date to YYYY-MM-DD string
-      const formattedDate = purchaseDate 
+      const formattedDate = purchaseDate
         ? `${purchaseDate.getFullYear()}-${String(purchaseDate.getMonth() + 1).padStart(2, '0')}-${String(purchaseDate.getDate()).padStart(2, '0')}`
         : '';
 
-      // Create customer record
-      const payload: CustomerPayload = {
-        name: customer.name,
-        phone: customer.phone.trim() || null,
+      const payloadProducts = completedProducts.map((p) => ({
+        product_id: p.productId,
+        variant_id: p.variantId,
+        product_name: p.productName,
+        category: p.category,
+        unit: p.unit,
+        quantity: Number(p.quantity),
         purchase_date: formattedDate,
-        products: completedProducts.map((p) => ({
-          product_id: p.productId,
-          variant_id: p.variantId,
-          product_name: p.productName,
-          category: p.category,
-          unit: p.unit,
-          quantity: Number(p.quantity),
-          purchase_date: formattedDate,
-        })),
-      };
+      }));
 
-      const response = await customerService.createCustomer(payload);
-      const newCustomerId = response.id;
+      const paid = parseFloat(amountPaid);
+      const purchaseResult = await customerService.processPurchase({
+        customer: { name: customer.name, phone: customer.phone.trim() || null, purchase_date: formattedDate },
+        products: payloadProducts,
+        amount_paid: paid,
+        purchase_date: formattedDate,
+      });
 
       const receiptProductsWithPrices = completedProducts.map((p) => {
-        const inventoryItem = inventoryItems.find((item) => item.id === p.productId);
-        const variant = inventoryItem?.variants.find((v) => v.id === p.variantId);
-        const unitPrice = variant ? variant.unitPrice : parseFloat(inventoryItem?.unit_price || "0");
+        const productOption = allProducts.find((item) => item.value === p.productId);
+        const variant = productOption?.variants.find((v) => v.id === p.variantId);
+        const unitPrice = variant?.price ?? 0;
         const total = Number(p.quantity) * unitPrice;
 
         return {
           product_name: p.productName,
           category: p.category,
-          unit: variant?.unitLabel || p.unit,
+          unit: variant?.unit ?? p.unit,
           quantity: p.quantity,
           unit_price: unitPrice.toString(),
-          total: total,
+          total,
           purchase_date: formattedDate,
         };
       });
 
       const grandTotal = receiptProductsWithPrices.reduce((sum, p) => sum + p.total, 0);
-      const paid = parseFloat(amountPaid);
       const change = paid - grandTotal;
 
       setReceiptData({
@@ -363,15 +320,15 @@ export const useCustomerAdd = () => {
           purchase_date: formattedDate,
         },
         products: receiptProductsWithPrices,
-        grandTotal: grandTotal,
-        receiptNumber: `RCP-${newCustomerId}-${Date.now()}`,
+        grandTotal,
+        receiptNumber: purchaseResult.reference,
         amountPaid: paid,
-        change: change,
+        change,
       });
 
       setIsProcessing(false);
       closeAlert();
-      await showSuccess('Products added', 'Products were successfully added to the customer purchase.');
+      await showSuccess('Products added', 'Products were processed successfully.');
       setShowReceipt(true);
     } catch (error: any) {
       setIsProcessing(false);

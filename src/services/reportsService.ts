@@ -111,28 +111,39 @@ class ReportsService {
       const customers = customersResponse.data as CustomerApi[] | undefined;
       const products = productsResponse.data as ProductApi[] | undefined;
 
-      const sales: SalesReport[] = [];
-      (customers || []).forEach((customer) => {
-        if (customer.products && customer.products.length > 0) {
-          customer.products.forEach((purchase) => {
-            const product = (products || []).find(
-              (p) => p.id === purchase.product_id || p.name === purchase.product_name
-            );
-            const unitPrice = Number(product?.unit_price || purchase.unit_price || 0);
-            const quantity = Number(purchase.quantity) || 0;
-            sales.push({
-              customerName: customer.name,
-              purchaseDate: customer.purchase_date?.split("T")[0] || "N/A",
-              productName: purchase.product_name || product?.name || "Unknown",
-              quantity: quantity,
-              unitOfMeasurement: product?.unit_of_measurement || "pcs",
-              unitPrice: unitPrice,
-              total: quantity * unitPrice,
-              createdAt: customer.created_at
-            });
-          });
+      const productMap = new Map<string, ProductApi>();
+      (products || []).forEach((product) => {
+        if (product.id) {
+          productMap.set(product.id, product);
+        }
+        if (product.name) {
+          productMap.set(product.name, product);
         }
       });
+
+      const sales: SalesReport[] = [];
+      (customers || []).forEach((customer) => {
+        if (!customer.products || customer.products.length === 0) return;
+
+        customer.products.forEach((purchase) => {
+          const productKey = purchase.product_id || purchase.product_name || "";
+          const product = productMap.get(productKey) || productMap.get(purchase.product_name || "");
+          const unitPrice = Number(product?.unit_price ?? purchase.unit_price ?? 0);
+          const quantity = Number(purchase.quantity) || 0;
+
+          sales.push({
+            customerName: customer.name,
+            purchaseDate: customer.purchase_date?.split("T")[0] || customer.created_at?.split("T")[0] || "N/A",
+            productName: purchase.product_name || product?.name || "Unknown",
+            quantity,
+            unitOfMeasurement: product?.unit_of_measurement || "pcs",
+            unitPrice,
+            total: quantity * unitPrice,
+            createdAt: customer.purchase_date || customer.created_at || undefined
+          });
+        });
+      });
+
       return sales;
     } catch (error) {
       console.error("Error fetching sales:", error);
@@ -152,7 +163,7 @@ class ReportsService {
         reason: product.reason || "",
         date: product.date || product.created_at || "",
         unit_of_measurement: product.unit_of_measurement || "",
-        createdAt: product.created_at
+        createdAt: product.date || product.created_at || ""
       }));
     } catch (error) {
       console.error("Error fetching damaged products:", error);
@@ -186,7 +197,7 @@ class ReportsService {
   }
 
   // Utility: Filter by time
-  filterByTime<T extends { createdAt?: string }>(items: T[], timeFilter: TimeFilter): T[] {
+  filterByTime<T extends { createdAt?: string; purchaseDate?: string; date?: string }>(items: T[], timeFilter: TimeFilter): T[] {
     const now = new Date();
     const today = new Date(now.setHours(0, 0, 0, 0));
     const startOfWeek = new Date(today);
@@ -195,8 +206,9 @@ class ReportsService {
     const startOfYear = new Date(today.getFullYear(), 0, 1);
 
     return items.filter(item => {
-      if (!item.createdAt) return false;
-      const itemDate = new Date(item.createdAt);
+      const sourceDate = item.createdAt || item.purchaseDate || item.date;
+      if (!sourceDate) return false;
+      const itemDate = new Date(sourceDate);
 
       switch (timeFilter) {
         case "today":

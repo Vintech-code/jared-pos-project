@@ -50,22 +50,22 @@ export const getNotificationIcon = (type: string) => {
 
 export const getNotificationColor = (type: string) => {
   switch (type) {
-    case 'product_received': return '#10b981';
-    case 'product_deducted': return '#dc2626';
-    case 'product_archived': return '#d97706';
-    case 'product_unhidden': return '#4ade80';
-    case 'product_configured': return '#2563eb';
-    case 'product_added': return '#7c3aed';
-    case 'damaged_product_reported': return '#ef4444';
-    case 'inventory_update': return '#4f46e5';
-    case 'customer_added': return '#3b82f6';
-    case 'customer_product_added': return '#ca8a04';
-    case 'out_of_stock': return '#ef4444';
-    case 'critical_stock': return '#f97316';
-    case 'low_stock': return '#eab308';
-    case 'product_refunded': return '#10b981';
-    case 'inventory_deducted': return '#dc2626';
-    default: return '#6b7280';
+    case 'product_received': return '#0ea5e9'; // calm cyan for inbound
+    case 'product_deducted': return '#ef7d73'; // softer red for outbound
+    case 'product_archived': return '#f59e0b'; // warm amber for archive
+    case 'product_unhidden': return '#22c55e'; // fresh green for restore
+    case 'product_configured': return '#6366f1'; // indigo for settings
+    case 'product_added': return '#8b5cf6'; // muted violet for add
+    case 'damaged_product_reported': return '#f87171'; // gentle alert red
+    case 'inventory_update': return '#60a5fa'; // blue for updates
+    case 'customer_added': return '#38bdf8'; // sky blue for people
+    case 'customer_product_added': return '#fbbf24'; // amber for sales
+    case 'out_of_stock': return '#ef4444'; // strong alert for zero
+    case 'critical_stock': return '#fb923c'; // orange warning
+    case 'low_stock': return '#facc15'; // soft yellow notice
+    case 'product_refunded': return '#14b8a6'; // teal for refund
+    case 'inventory_deducted': return '#ef7d73'; // align with deduction
+    default: return '#94a3b8'; // neutral slate
   }
 };
 

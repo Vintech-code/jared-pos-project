@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+@import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap");
 
 @tailwind base;
 @tailwind components;
@@ -94,28 +94,6 @@
 
 /* Custom component for gradient button */
 @layer components {
-  .btn-primary {
-    @apply text-white px-6 py-2 rounded-lg font-semibold shadow-md transition-transform duration-200;
-    background: linear-gradient(
-      90deg,
-      theme("colors.primaryStart"),
-      theme("colors.primaryMid"),
-      theme("colors.primaryEnd")
-    );
-    background-size: 200% 200%;
-    animation: gradient-flow 5s ease infinite;
-  }
-
-  .btn-secondary {
-    @apply text-white px-6 py-2 rounded-lg font-semibold shadow-md transition-all duration-200;
-    background: linear-gradient(90deg, #ff8c42, #ff6b35);
-    background-size: 200% 200%;
-  }
-
-  .btn-secondary:hover {
-    @apply shadow-lg transform scale-105;
-  }
-
   .btn-construction {
     @apply text-white px-6 py-2 rounded-lg font-semibold shadow-md transition-all duration-200;
     background: linear-gradient(90deg, #3498db, #2874a6);
@@ -125,51 +103,16 @@
     @apply shadow-lg transform scale-105;
   }
 
-  /* Brand Gradient Backgrounds */
-  .bg-brand-gradient {
-    background: linear-gradient(135deg, #ff0000, #ffc107);
-  }
-
-  .bg-construction-gradient {
-    background: linear-gradient(135deg, #3498db, #1b4f72);
-  }
-
-  .bg-warm-gradient {
-    background: linear-gradient(135deg, #ff8c42, #ffc107);
-  }
-
-  /* Text Gradients */
-  .text-brand-gradient {
-    @apply bg-clip-text text-transparent;
-    background-image: linear-gradient(90deg, #ff0000, #ffc107);
-  }
-
   /* Card Styles with Brand Colors */
-  .card-primary {
-    @apply bg-white rounded-lg shadow-md p-4;
-  }
-
   .card-secondary {
-    @apply bg-white rounded-lg shadow-md p-4;
-  }
-
-  .card-construction {
     @apply bg-white rounded-lg shadow-md p-4;
   }
 }
 
 /* Utility Classes */
 @layer utilities {
-  .shadow-brand {
-    box-shadow: 0 4px 14px 0 rgba(255, 0, 0, 0.25);
-  }
-
   .shadow-construction {
     box-shadow: 0 4px 14px 0 rgba(52, 152, 219, 0.25);
-  }
-
-  .shadow-accent {
-    box-shadow: 0 4px 14px 0 rgba(255, 193, 7, 0.25);
   }
 }
 
@@ -258,4 +201,26 @@
 
 .animate-slideUp {
   animation: slideUp 0.3s ease-out;
+}
+
+@keyframes elasticReveal {
+  0% {
+    opacity: 0;
+    transform: scale(0.9) translateY(30px);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.05) translateY(-4px);
+  }
+  100% {
+    transform: scale(1) translateY(0);
+  }
+}
+
+.animate-elasticReveal {
+  animation: elasticReveal 0.65s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+.animate-once {
+  animation-fill-mode: both;
+  will-change: transform, opacity;
 }

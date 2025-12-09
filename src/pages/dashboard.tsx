@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState, type ReactNode } from "react";
+import { memo, useMemo, type ReactNode } from "react";
 import PageLayout from "../components/PageLayout";
 import { AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
 import { 
@@ -8,12 +8,12 @@ import {
 } from 'lucide-react';
 import Breadcrumb from "../components/breadcrumbs";
 import { Link, useNavigate } from 'react-router-dom';
-import API from "../api";
 import ScrollToTopButton from "../components/ScrollToTopButton";
 import AdvancedDateRangePicker from "../components/ui/AdvancedDateRangePicker";
 import FilterDropdown from "../components/FilterDropdown";
 import Button from "../components/ui/Button";
 import statscardBg from '../assets/statscard.png';
+import useDashboardData from "../hooks/useDashboardData";
 
 // Type definitions
 interface DashboardData {
@@ -83,79 +83,29 @@ interface DashboardData {
 
 // Component start and state
 const Dashboard = () => {
-  const [loading, setLoading] = useState(true);
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  const [dashboardData, setDashboardData] = useState<DashboardData | null>(null);
-  const [rawData, setRawData] = useState<{ customers: any[]; products: any[]; damaged: any[] } | null>(null);
-  const [lastUpdated, setLastUpdated] = useState<string>('');
-  const [startDate, setStartDate] = useState<Date | null>(null);
-  const [endDate, setEndDate] = useState<Date | null>(null);
-  const [salesPeriod, setSalesPeriod] = useState<string>('7days');
-  const [categoryFilter, setCategoryFilter] = useState<string>('all');
-  const isFetchingRef = useRef(false);
   const navigate = useNavigate();
 
-  // Initial load and dashboardUpdate listener
-  useEffect(() => {
-    fetchDashboardData(true);
-    const handler = () => fetchDashboardData(true);
-    window.addEventListener('dashboardUpdate', handler as EventListener);
-    return () => window.removeEventListener('dashboardUpdate', handler as EventListener);
-  }, []);
+  const {
+    loading,
+    isRefreshing,
+    lastUpdated,
+    rawData,
+    filters,
+    setDateRange,
+    setSalesPeriod,
+    setCategoryFilter,
+    refresh,
+  } = useDashboardData();
 
-  // Recalculate when salesPeriod changes
-  useEffect(() => {
-    if (rawData) {
-      recalculateDashboard(rawData);
-    }
-  }, [salesPeriod, startDate, endDate]);
+  const { startDate, endDate, salesPeriod, categoryFilter } = filters;
 
-  const fetchDashboardData = async (force = false) => {
-    // Avoid duplicate inflight fetches and unnecessary re-fetches
-    if (!force && rawData) {
-      recalculateDashboard(rawData);
-      return;
-    }
-    if (isFetchingRef.current) return;
-    try {
-      isFetchingRef.current = true;
-      setIsRefreshing(true);
-      // Fetch data from existing endpoints
-      const [customersRes, productsRes, damagedRes] = await Promise.all([
-        API.get("/customers"),
-        API.get("/products"),
-        API.get("/damaged-products")
-      ]);
+  const dashboardData = useMemo(() => {
+    if (!rawData) return null;
+    const { customers, products, damaged } = rawData;
+    return calculateDashboardMetrics(customers, products, damaged);
+  }, [rawData, salesPeriod, startDate, endDate]);
 
-      const customers = customersRes.data || [];
-      const products = productsRes.data || [];
-      const damagedProducts = damagedRes.data || [];
-
-      const nextRaw = { customers, products, damaged: damagedProducts };
-      setRawData(nextRaw);
-
-      // Calculate dashboard metrics from existing data
-      const calculatedData = calculateDashboardMetrics(customers, products, damagedProducts);
-      setDashboardData(calculatedData);
-      setLastUpdated(new Date().toLocaleTimeString());
-    } catch (error) {
-      console.error("Error fetching dashboard data:", error);
-      // Set empty data to avoid infinite loading
-      setDashboardData(getEmptyDashboardData());
-    } finally {
-      setLoading(false);
-      setIsRefreshing(false);
-      isFetchingRef.current = false;
-    }
-  };
-
-  const recalculateDashboard = (data: { customers: any[]; products: any[]; damaged: any[] }) => {
-    const recalculated = calculateDashboardMetrics(data.customers, data.products, data.damaged);
-    setDashboardData(recalculated);
-    setLastUpdated((prev) => prev || new Date().toLocaleTimeString());
-  };
-
-  const calculateDashboardMetrics = (customers: any[], products: any[], damagedProducts: any[]): DashboardData => {
+  function calculateDashboardMetrics(customers: any[], products: any[], damagedProducts: any[]): DashboardData {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     const yesterday = new Date(today);
@@ -199,10 +149,10 @@ const Dashboard = () => {
     const productSalesMap = new Map();
     const categorySalesMap = new Map();
 
+    const toProductsArray = (value: any) => (Array.isArray(value) ? value : []);
+
     filteredCustomers.forEach((customer: any) => {
-      const customerProducts = typeof customer.products === 'string' 
-        ? JSON.parse(customer.products) 
-        : customer.products || [];
+      const customerProducts = toProductsArray(customer.products);
 
       customerProducts.forEach((cp: any) => {
         // Use product's own purchase date, fallback to customer.purchase_date if missing
@@ -364,9 +314,7 @@ const Dashboard = () => {
       .sort((a: any, b: any) => new Date(b.purchase_date).getTime() - new Date(a.purchase_date).getTime())
       .slice(0, 10)
       .map((customer: any) => {
-        const customerProducts = typeof customer.products === 'string' 
-          ? JSON.parse(customer.products) 
-          : customer.products || [];
+        const customerProducts = toProductsArray(customer.products);
         
         let totalAmount = 0;
         customerProducts.forEach((cp: any) => {
@@ -466,9 +414,7 @@ const Dashboard = () => {
             monthsData.set(monthKey, { sales: 0, orders: 0, date: new Date(purchaseDate.getFullYear(), purchaseDate.getMonth(), 1) });
           }
           
-          const customerProducts = typeof customer.products === 'string' 
-            ? JSON.parse(customer.products) 
-            : customer.products || [];
+          const customerProducts = toProductsArray(customer.products);
           
           customerProducts.forEach((cp: any) => {
             const product = productMap.get(cp.product_name);
@@ -504,9 +450,7 @@ const Dashboard = () => {
         filteredCustomers.forEach((customer: any) => {
           const purchaseDate = new Date(customer.purchase_date);
           if (formatLocalDate(purchaseDate) === dateStr) {
-            const customerProducts = typeof customer.products === 'string' 
-              ? JSON.parse(customer.products) 
-              : customer.products || [];
+            const customerProducts = toProductsArray(customer.products);
             
             customerProducts.forEach((cp: any) => {
               const product = productMap.get(cp.product_name);
@@ -593,9 +537,9 @@ const Dashboard = () => {
       sales_chart: salesChart,
       category_distribution: categoryDistribution
     };
-  };
+  }
 
-  const calculateTrend = (current: number, previous: number) => {
+  function calculateTrend(current: number, previous: number) {
     if (previous === 0 || previous === null) {
       if (current > 0) return { value: 100, direction: 'up' };
       return { value: 0, direction: 'neutral' };
@@ -605,50 +549,7 @@ const Dashboard = () => {
       value: Math.round(Math.abs(percentChange) * 10) / 10,
       direction: percentChange > 0 ? 'up' : percentChange < 0 ? 'down' : 'neutral'
     };
-  };
-
-  const getEmptyDashboardData = (): DashboardData => ({
-    sales: {
-      total_sales: 0,
-      today_sales: 0,
-      month_sales: 0,
-      today_orders: 0,
-      month_orders: 0,
-      daily_trend: { value: 0, direction: 'neutral' },
-      monthly_trend: { value: 0, direction: 'neutral' },
-      average_order_value: 0
-    },
-    inventory: {
-      total_products: 0,
-      total_items: 0,
-      total_value: 0,
-      in_stock: 0,
-      low_stock: 0,
-      critical_stock: 0,
-      out_of_stock: 0,
-      total_categories: 0,
-      stock_health: 0,
-      alerts_count: 0
-    },
-    customers: {
-      total_customers: 0,
-      today_customers: 0,
-      month_customers: 0
-    },
-    damaged: {
-      total_damaged: 0,
-      total_loss: 0,
-      month_damaged: 0,
-      month_loss: 0,
-      total_reports: 0
-    },
-    recent_transactions: [],
-    top_products: [],
-    top_categories: [],
-    low_stock_alerts: [],
-    sales_chart: [],
-    category_distribution: []
-  });
+  }
 
   const SkeletonBlock = ({ height }: { height: string }) => (
     <div className="bg-slate-100 animate-pulse rounded-2xl" style={{ height }}></div>
@@ -735,8 +636,7 @@ const Dashboard = () => {
               startDate={startDate}
               endDate={endDate}
               onChange={(update) => {
-                setStartDate(update[0]);
-                setEndDate(update[1]);
+                setDateRange(update[0], update[1]);
               }}
             />
 
@@ -757,7 +657,7 @@ const Dashboard = () => {
             </div>
 
             <Button
-              onClick={() => fetchDashboardData(true)}
+              onClick={() => refresh()}
               disabled={isRefreshing}
               variant="primary"
               icon={<RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />}
@@ -1046,10 +946,10 @@ const Dashboard = () => {
               {dashboardData.low_stock_alerts
                 .filter(alert => categoryFilter === 'all' || alert.category === categoryFilter)
                 .map((alert, idx) => (
-                <div key={idx} className={`p-3 rounded-lg border-l-4 ${
-                  alert.severity === 'out_of_stock' ? 'bg-neutral-50 border-red-500' :
-                  alert.severity === 'critical' ? 'bg-orange-50 border-orange-500' :
-                  'bg-yellow-50 border-yellow-500'
+                <div key={idx} className={`p-3 rounded-lg ${
+                  alert.severity === 'out_of_stock' ? 'bg-neutral-50' :
+                  alert.severity === 'critical' ? 'bg-orange-50' :
+                  'bg-yellow-50'
                 }`}>
                   <div className="flex items-start justify-between">
                     <div className="flex-1 min-w-0">

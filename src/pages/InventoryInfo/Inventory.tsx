@@ -9,15 +9,18 @@ import PageLayout from "../../components/PageLayout";
 // Components
 import ProductTableRow from "../../components/Inventory/ProductTableRow";
 import ProductCard from "../../components/Inventory/ProductCard";
-import { Search, Filter, ArrowUpDown, Archive, ArchiveRestore } from "lucide-react";
+import { Search, Filter, ArrowUpDown, Archive, ArchiveRestore, RefreshCw } from "lucide-react";
 import FilterDropdown from "../../components/FilterDropdown";
 import ImageModal from "../../components/Inventory/ImageModal";
 import Pagination from "../../components/Inventory/Pagination";
 import ScrollToTopButton from "../../components/ScrollToTopButton";
 import StatsCards from "../../components/Inventory/StatsCards";
 import Button from "../../components/ui/Button";
+
 // Custom Hook
-import { useInventory } from "../../hooks/useInventory";const Inventory: React.FC = () => {
+import { useInventory } from "../../hooks/useInventory";
+
+const Inventory: React.FC = () => {
   const {
     // Computed values
     visibleItems,
@@ -27,8 +30,11 @@ import { useInventory } from "../../hooks/useInventory";const Inventory: React.F
     outOfStock,
     lowStock,
     totalValue,
+    pageSize,
     
     // State
+    inventoryItems,
+    loading,
     searchTerm,
     selectedCategory,
     sortBy,
@@ -64,10 +70,13 @@ import { useInventory } from "../../hooks/useInventory";const Inventory: React.F
 
     // Helpers
     resolveActiveVariant,
+    refresh,
   } = useInventory();
 
+  const isRefreshing = loading && inventoryItems.length > 0;
+
   return (
-    <PageLayout className="p-3 sm:p-5 animate-slideInUp">
+    <PageLayout className="p-0 bg-slate-50 min-h-screen animate-slideInUp animate-once"> 
       <ToastContainer />
       <div className="container-fluid">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-4">
@@ -101,6 +110,13 @@ import { useInventory } from "../../hooks/useInventory";const Inventory: React.F
                     <span className="font-extrabold text-blue-600 text-xl mr-1">{totalProducts}</span>
                     products found
                     <span className="text-sm text-gray-500">Page {currentPage} of {totalPages || 1}</span>
+                    <span className="text-xs text-gray-400">Page size {pageSize}</span>
+                    {isRefreshing && (
+                      <span className="inline-flex items-center gap-1 text-xs text-blue-600">
+                        <RefreshCw className="w-3 h-3 animate-spin" />
+                        Updating...
+                      </span>
+                    )}
                   </div>
 
                   <div className="flex flex-wrap items-center justify-end gap-3 w-full lg:w-auto">
@@ -154,6 +170,17 @@ import { useInventory } from "../../hooks/useInventory";const Inventory: React.F
                       {showHidden ? <ArchiveRestore className="w-4 h-4" /> : <Archive className="w-4 h-4" />}
                       <span>{showHidden ? "Archived" : "Active"}</span>
                     </button>
+
+                    <Button
+                      onClick={() => refresh()}
+                      variant="secondary"
+                      size="sm"
+                      className="flex items-center gap-2"
+                      title="Refresh products"
+                    >
+                      <RefreshCw className={`w-4 h-4 ${isRefreshing ? "animate-spin" : ""}`} />
+                      Refresh
+                    </Button>
 
                     {/* View Mode Toggle */}
                     <div className="flex gap-1 border border-gray-300 rounded-lg p-1 bg-gray-50">

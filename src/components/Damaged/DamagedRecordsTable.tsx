@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { memo } from 'react';
 import { Package, User, Edit, Trash2 } from 'lucide-react';
 import Button from '../ui/Button';
 import { DamagedProduct } from '../../services/damagedProductsService';
@@ -136,4 +136,4 @@ const DamagedRecordsTable: React.FC<Props> = ({ records, isLoading, onEdit, onDe
   );
 };
 
-export default DamagedRecordsTable;
+export default memo(DamagedRecordsTable);

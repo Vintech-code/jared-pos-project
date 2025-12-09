@@ -157,7 +157,9 @@ const AdvancedDateRangePicker: React.FC<AdvancedDateRangePickerProps> = ({ start
 
       {/* Dropdown Content */}
       {isOpen && (
-        <div className="absolute top-full left-0 mt-2 bg-white rounded-xl shadow-xl z-50 w-[660px] overflow-hidden animate-in fade-in zoom-in-95 duration-100">
+        <div
+          className="absolute top-full left-1/2 z-50 mt-2 w-[90vw] max-w-[720px] -translate-x-1/2 rounded-xl bg-white shadow-lg overflow-hidden animate-in fade-in zoom-in-95 duration-100"
+        >
           {/* Tabs */}
           <div className="flex border-b border-slate-200">
             <button

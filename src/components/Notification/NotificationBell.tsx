@@ -29,6 +29,36 @@ const typeLabels: Record<string, string> = {
   inventory_deducted: 'Inventory Deducted'
 };
 
+const numberWords: Record<number, string> = {
+  0: 'zero',
+  1: 'one',
+  2: 'two',
+  3: 'three',
+  4: 'four',
+  5: 'five',
+  6: 'six',
+  7: 'seven',
+  8: 'eight',
+  9: 'nine',
+  10: 'ten'
+};
+
+const formatItemCount = (quantity: number) => {
+  const noun = quantity === 1 ? 'item' : 'items';
+  const word = numberWords[quantity];
+  const display = word ? `${word.charAt(0).toUpperCase()}${word.slice(1)}` : quantity;
+  return `${display} ${noun}`;
+};
+
+const formatMessage = (message: string) => {
+  if (!message) return '';
+  let text = message;
+  text = text.replace(/\s*\(\d+\s+items?\)\.?$/i, '');
+  text = text.replace(/Purchase\s+PUR-(\d{6,})-(\d+)/i, 'Purchase Order #$1-$2');
+  text = text.replace(/PUR-(\d{6,})-(\d+)/i, 'Order #$1-$2');
+  return text.trim();
+};
+
 const NotificationBell = () => {
   const [isOpen, setIsOpen] = useState(false);
   const { notifications, unreadCount, loading, markAsRead, markAllAsRead } = useNotifications();
@@ -100,6 +130,15 @@ const NotificationBell = () => {
                 .slice()
                 .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
                 .map(notification => (
+                (() => {
+                  const tone = getNotificationColor(notification.type);
+                  const softBg = `${tone}1a`; // ~10% opacity
+                  const softBorder = `${tone}33`; // ~20% opacity
+                  const cleanMessage = formatMessage(notification.message || '');
+                  const formattedItemCount = notification.quantity !== undefined && notification.quantity !== null
+                    ? formatItemCount(notification.quantity)
+                    : null;
+                  return (
                 <div
                   key={notification.id}
                   onClick={() => handleNotificationItemClick(notification)}
@@ -108,17 +147,17 @@ const NotificationBell = () => {
                   <div className="notification-content">
                     <div 
                       className="notification-icon" 
-                      style={{ color: getNotificationColor(notification.type) }}
+                      style={{ color: tone, backgroundColor: softBg, borderColor: softBorder }}
                     >
                       {getNotificationIcon(notification.type)}
                     </div>
                     <div className="notification-text">
                       <div className="flex items-center gap-2">
                         <p className="notification-message">
-                          {notification.message}
+                          {cleanMessage}
                         </p>
                         {notification.type && (
-                          <span className="notification-type-pill" style={{ color: getNotificationColor(notification.type) }}>
+                          <span className="notification-type-pill" style={{ color: tone, backgroundColor: softBg, borderColor: softBorder }}>
                             {typeLabels[notification.type] || notification.type}
                           </span>
                         )}
@@ -126,9 +165,9 @@ const NotificationBell = () => {
                       {notification.product_name && (
                         <p className="notification-product">{notification.product_name}</p>
                       )}
-                      {notification.quantity !== undefined && (
+                      {formattedItemCount && (
                         <p className="notification-quantity">
-                          Qty: {notification.quantity}
+                          Quantity: {formattedItemCount}
                         </p>
                       )}
                       <p className="notification-date">
@@ -140,6 +179,8 @@ const NotificationBell = () => {
                     )}
                   </div>
                 </div>
+                );
+              })()
               ))
             )}
           </div>

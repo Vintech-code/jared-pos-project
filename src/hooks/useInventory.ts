@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { toast } from 'react-toastify';
 import { useNavigate } from 'react-router-dom';
 import inventoryService, { Product, ProductVariant } from '../services/inventoryService';
@@ -15,6 +15,7 @@ export const useInventory = () => {
   const navigate = useNavigate();
   // State management
   const [inventoryItems, setInventoryItems] = useState<Product[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [sortBy, setSortBy] = useState<"name" | "quantity">("name");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
@@ -40,6 +41,29 @@ export const useInventory = () => {
     edit: {},
     unhide: {},
   });
+
+  const CACHE_KEY = 'inventory-cache-v1';
+  const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
+
+  const loadFromCache = () => {
+    try {
+      const cached = localStorage.getItem(CACHE_KEY);
+      if (!cached) return null;
+      const parsed = JSON.parse(cached);
+      if (!parsed.timestamp || Date.now() - parsed.timestamp > CACHE_TTL_MS) return null;
+      return parsed.data as Product[];
+    } catch {
+      return null;
+    }
+  };
+
+  const saveToCache = (data: Product[]) => {
+    try {
+      localStorage.setItem(CACHE_KEY, JSON.stringify({ timestamp: Date.now(), data }));
+    } catch {
+      /* ignore quota errors */
+    }
+  };
 
   const pageSize = 12;
 
@@ -74,20 +98,36 @@ export const useInventory = () => {
   }, []);
 
   // Fetch products
-  const fetchProducts = useCallback(async () => {
+  const fetchProducts = useCallback(async (force = false) => {
     try {
+      let cached: Product[] | null = null;
+      if (!force) {
+        cached = loadFromCache();
+        if (cached) {
+          setInventoryItems(cached);
+          hydrateVariantSelections(cached);
+          setLoading(false);
+        }
+      }
+
+      setLoading(!cached || force);
       const items = await inventoryService.fetchProducts();
-      await inventoryService.checkStockLevels(items);
       setInventoryItems(items);
       hydrateVariantSelections(items);
+      saveToCache(items);
+      // fire and forget stock level notifications
+      inventoryService.checkStockLevels(items).catch(() => undefined);
     } catch (error) {
       console.error("Error fetching inventory:", error);
       toast.error("Failed to fetch products.");
     }
+     finally {
+      setLoading(false);
+    }
   }, [hydrateVariantSelections]);
 
   useEffect(() => {
-    fetchProducts();
+    fetchProducts(false);
   }, [fetchProducts]);
 
   // Reset to page 1 when filters change
@@ -330,49 +370,49 @@ export const useInventory = () => {
     }
   };
 
-  // Filtering and sorting logic
-  const filteredItems = inventoryItems.filter((item) => {
-    const matchesSearch = item.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (item.category && item.category.toLowerCase().includes(searchTerm.toLowerCase()));
+  const filteredItems = useMemo(() => inventoryItems.filter((item) => {
+    const query = searchTerm.toLowerCase();
+    const matchesSearch = item.name.toLowerCase().includes(query) ||
+      (item.category && item.category.toLowerCase().includes(query));
     const matchesCategory = selectedCategory === "All" || item.category === selectedCategory;
     return matchesSearch && matchesCategory;
-  });
+  }), [inventoryItems, searchTerm, selectedCategory]);
 
-  const sortedItems = [...filteredItems].sort((a, b) => {
-    let comparison = 0;
-    if (sortBy === "name") {
-      comparison = a.name.localeCompare(b.name);
-    } else if (sortBy === "quantity") {
-      comparison = a.quantity - b.quantity;
-    }
-    return sortOrder === "asc" ? comparison : -comparison;
-  });
+  const sortedItems = useMemo(() => {
+    return [...filteredItems].sort((a, b) => {
+      let comparison = 0;
+      if (sortBy === "name") {
+        comparison = a.name.localeCompare(b.name);
+      } else if (sortBy === "quantity") {
+        comparison = a.quantity - b.quantity;
+      }
+      return sortOrder === "asc" ? comparison : -comparison;
+    });
+  }, [filteredItems, sortBy, sortOrder]);
 
-  const filteredByHidden = sortedItems.filter(item => 
+  const filteredByHidden = useMemo(() => sortedItems.filter(item => 
     showHidden ? item.hidden : !item.hidden
-  );
+  ), [sortedItems, showHidden]);
 
-  const totalPages = Math.ceil(filteredByHidden.length / pageSize);
+  const totalPages = useMemo(() => Math.ceil(filteredByHidden.length / pageSize), [filteredByHidden.length, pageSize]);
   const startIndex = (currentPage - 1) * pageSize;
-  const visibleItems = filteredByHidden.slice(startIndex, startIndex + pageSize);
+  const visibleItems = useMemo(() => filteredByHidden.slice(startIndex, startIndex + pageSize), [filteredByHidden, startIndex]);
 
-  // Get unique categories
-  const categories: string[] = [
+  const categories: string[] = useMemo(() => [
     "All",
     ...Array.from(new Set(
       inventoryItems.map(item => item.category).filter((cat): cat is string => Boolean(cat))
     ))
-  ];
+  ], [inventoryItems]);
 
-  // Calculate statistics
-  const totalProducts = filteredByHidden.length;
-  const outOfStock = filteredByHidden.filter(item => item.quantity === 0).length;
-  const lowStock = filteredByHidden.filter(item => 
+  const totalProducts = useMemo(() => filteredByHidden.length, [filteredByHidden.length]);
+  const outOfStock = useMemo(() => filteredByHidden.filter(item => item.quantity === 0).length, [filteredByHidden]);
+  const lowStock = useMemo(() => filteredByHidden.filter(item => 
     item.quantity > 0 && item.quantity < 20
-  ).length;
-  const totalValue = filteredByHidden.reduce((sum, item) => 
+  ).length, [filteredByHidden]);
+  const totalValue = useMemo(() => filteredByHidden.reduce((sum, item) => 
     sum + (item.quantity * item.unitPrice), 0
-  );
+  ), [filteredByHidden]);
 
   // Sort toggle handler
   const handleSortToggle = () => {
@@ -383,6 +423,7 @@ export const useInventory = () => {
   return {
     // State
     inventoryItems,
+    loading,
     searchTerm,
     sortBy,
     sortOrder,
@@ -405,6 +446,7 @@ export const useInventory = () => {
     outOfStock,
     lowStock,
     totalValue,
+    refresh: () => fetchProducts(true),
     pageSize,
     
     // Setters

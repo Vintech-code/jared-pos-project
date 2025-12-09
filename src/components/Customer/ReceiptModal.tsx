@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { memo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Receipt from './Receipt';
 import Button from '../ui/Button';
@@ -81,4 +81,4 @@ const ReceiptModal: React.FC<ReceiptModalProps> = ({
   );
 };
 
-export default ReceiptModal;
+export default memo(ReceiptModal);

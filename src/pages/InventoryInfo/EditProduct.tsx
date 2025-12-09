@@ -61,7 +61,7 @@ const EditProduct: React.FC = () => {
         </div>
 
         {/* Main "One Div" Card */}
-        <div className="bg-white rounded-xl shadow-lg p-6 md:p-8">
+        <div className="bg-white rounded-xl shadow-sm p-6 md:p-8">
           
           {error && (
             <div className="mb-6 bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-lg text-sm">

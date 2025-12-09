@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { customerService, ProductOption, InventoryItem } from '../services/customerService';
 
 export type ProductEntry = {
@@ -39,7 +39,6 @@ export const useAddProductsToCustomer = (initialProducts?: ProductEntry[]) => {
   const [inventoryItems, setInventoryItems] = useState<InventoryItem[]>([]);
   const [allProducts, setAllProducts] = useState<ProductOption[]>([]);
   const [products, setProducts] = useState<ProductEntry[]>(mapInitialProducts());
-  const [calculatedTotal, setCalculatedTotal] = useState<number>(0);
   const [errors, setErrors] = useState<AddProductsErrors>({ products: '', amount_paid: '' });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -62,26 +61,38 @@ export const useAddProductsToCustomer = (initialProducts?: ProductEntry[]) => {
     fetchInventory();
   }, []);
 
-  useEffect(() => {
-    const calculateTotal = async () => {
-      const mapped = products
-        .filter((product) => product.productId && product.variantId && product.quantity)
-        .map((product) => ({
-          productId: product.productId,
-          variantId: product.variantId,
-          quantity: product.quantity,
-        }));
+  const priceIndex = useMemo(() => {
+    const map = new Map<string, number>();
+    allProducts.forEach((product) => {
+      product.variants.forEach((variant) => {
+        map.set(`${product.value}:${variant.id}`, variant.price);
+      });
+    });
+    return map;
+  }, [allProducts]);
 
-      const total = await customerService.calculateTotal(mapped, allProducts);
-      setCalculatedTotal(total);
-    };
+  const activeProducts = useMemo(
+    () =>
+      products.filter(
+        (product) =>
+          product.productId &&
+          product.productName &&
+          product.category &&
+          product.variantId &&
+          product.quantity
+      ),
+    [products]
+  );
 
-    if (products.length && allProducts.length) {
-      calculateTotal();
-    } else {
-      setCalculatedTotal(0);
-    }
-  }, [products, allProducts]);
+  const calculatedTotal = useMemo(
+    () =>
+      activeProducts.reduce((sum, product) => {
+        const quantity = parseFloat(product.quantity) || 0;
+        const price = priceIndex.get(`${product.productId}:${product.variantId}`) || 0;
+        return sum + price * quantity;
+      }, 0),
+    [activeProducts, priceIndex]
+  );
 
   const handleProductChange = (idx: number, field: keyof ProductEntry, value: string) => {
     setProducts((prev) => {
@@ -127,19 +138,8 @@ export const useAddProductsToCustomer = (initialProducts?: ProductEntry[]) => {
     setProducts((prev) => prev.filter((_, i) => i !== idx));
   };
 
-  const getActiveProducts = () =>
-    products.filter(
-      (product) =>
-        product.productId &&
-        product.productName &&
-        product.category &&
-        product.variantId &&
-        product.quantity
-    );
-
   const runValidation = (amountPaid: string) => {
     const newErrors: AddProductsErrors = { products: '', amount_paid: '' };
-    const activeProducts = getActiveProducts();
 
     if (!activeProducts.length) {
       newErrors.products = 'Please add at least one product.';
@@ -182,12 +182,15 @@ export const useAddProductsToCustomer = (initialProducts?: ProductEntry[]) => {
   const validate = (amountPaid: string) => runValidation(amountPaid).isValid;
 
   const submit = async (customerId: string | undefined, amountPaid: string, purchaseDate: Date | null) => {
-    const { isValid, activeProducts, errors: validationErrors } = runValidation(amountPaid);
+    const { isValid, errors: validationErrors } = runValidation(amountPaid);
     if (!isValid) {
       throw { type: 'validation', errors: validationErrors };
     }
 
     setIsSubmitting(true);
+    const purchaseDateIso = purchaseDate
+      ? `${purchaseDate.getFullYear()}-${String(purchaseDate.getMonth() + 1).padStart(2, '0')}-${String(purchaseDate.getDate()).padStart(2, '0')}`
+      : '';
 
     const paid = parseFloat(amountPaid);
     const payloadProducts = activeProducts.map((p) => ({
@@ -197,55 +200,51 @@ export const useAddProductsToCustomer = (initialProducts?: ProductEntry[]) => {
       category: p.category,
       unit: p.unit,
       quantity: Number(p.quantity),
-      purchase_date: purchaseDate ? `${purchaseDate.getFullYear()}-${String(purchaseDate.getMonth() + 1).padStart(2, '0')}-${String(purchaseDate.getDate()).padStart(2, '0')}` : '',
+      purchase_date: purchaseDateIso,
     }));
 
-    const payload = {
-      products: payloadProducts,
-      amount_paid: paid,
-    };
+    let reference: string | undefined;
 
     try {
       if (customerId) {
-        await customerService.addProductsToCustomer(customerId, { products: payloadProducts });
+        const result = await customerService.processPurchase({
+          customerId,
+          products: payloadProducts,
+          amount_paid: paid,
+          purchase_date: purchaseDateIso,
+        });
+        reference = result.reference;
       } else {
-        await customerService.createCustomerWithProducts(payload as any);
-      }
-
-      // Deduct inventory for each product
-      for (const prod of payloadProducts) {
-        const inv = inventoryItems.find((item) => item.id === prod.product_id);
-        const variant = inv?.variants.find((v) => v.id === prod.variant_id);
-        if (inv && variant) {
-          try {
-            await customerService.deductFromInventory(inv.id, prod.quantity, variant.id);
-          } catch (e) {
-            // Optionally handle error (e.g., show notification)
-            console.error('Failed to deduct inventory for', prod.product_name, e);
-          }
-        }
-      }
-
-      // Send notification
-      try {
-        const productsSummary = payloadProducts.map(p => `${p.product_name} (${p.quantity} ${p.unit})`).join(', ');
+        await customerService.createCustomerWithProducts({ products: payloadProducts, amount_paid: paid } as any);
+        await Promise.all(
+          payloadProducts.map(async (prod) => {
+            const inv = inventoryItems.find((item) => item.id === prod.product_id);
+            const variant = inv?.variants.find((v) => v.id === prod.variant_id);
+            if (inv && variant) {
+              try {
+                await customerService.deductFromInventory(inv.id, prod.quantity, variant.id);
+              } catch (e) {
+                console.error('Failed to deduct inventory for', prod.product_name, e);
+              }
+            }
+          })
+        );
+        const productsSummary = payloadProducts.map((p) => `${p.product_name} (${p.quantity} ${p.unit})`).join(', ');
         await customerService.sendNotification({
           type: 'product_added',
           message: `Products were added to customer purchase${customerId ? ` (ID: ${customerId})` : ''}. Qty: ${productsSummary}`,
           customer_id: customerId,
-          products_added: productsSummary
+          products_added: productsSummary,
         });
-      } catch (e) {
-        // Optionally handle notification error
-        console.error('Failed to send notification', e);
       }
 
-      // Notify other parts of the app (dashboard) that customer's products were updated
       try {
         window.dispatchEvent(new CustomEvent('customerProductsUpdated', { detail: { customerId, products: payloadProducts } }));
       } catch (e) {
         // ignore if dispatch fails in non-browser env
       }
+
+      return reference;
     } finally {
       setIsSubmitting(false);
     }

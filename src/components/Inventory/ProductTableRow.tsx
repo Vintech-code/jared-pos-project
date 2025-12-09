@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { memo } from 'react';
 import { Settings2, Archive, ArchiveRestore, Eye, EyeOff } from "lucide-react";
 import { Product, ProductVariant } from "../../services/inventoryService";
 import FilterDropdown from "../FilterDropdown";
@@ -245,4 +245,4 @@ const ProductTableRow: React.FC<ProductTableRowProps> = ({
     </tr>
   );
 };
-export default ProductTableRow;
+export default memo(ProductTableRow);

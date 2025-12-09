@@ -1,18 +1,53 @@
-import React, { useState } from "react";
-import { Link } from "react-router-dom";
+import React, { Suspense, lazy, useEffect, useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { FiUserPlus, FiSearch, FiFilter, FiRefreshCw } from "react-icons/fi";
 import Breadcrumb from "../../components/breadcrumbs";
 import PageLayout from "../../components/PageLayout";
-import { useNavigate } from 'react-router-dom';
-import { FiUserPlus, FiSearch, FiFilter } from "react-icons/fi";
-import ReceiptModal from "../../components/Customer/ReceiptModal";
-import CustomerTable from "../../components/Customer/CustomerTable";
-import CustomerDetailsView from "../../components/Customer/CustomerDetailsView";
 import { useCustomerList } from "../../hooks/useCustomerList";
 import ScrollToTopButton from "../../components/ScrollToTopButton";
 import Button from "../../components/ui/Button";
 import FilterDropdown from "../../components/FilterDropdown";
 
+const ReceiptModal = lazy(() => import("../../components/Customer/ReceiptModal"));
+const CustomerTable = lazy(() => import("../../components/Customer/CustomerTable"));
+const CustomerDetailsView = lazy(() => import("../../components/Customer/CustomerDetailsView"));
+
+class CustomerErrorBoundary extends React.Component<{ children: React.ReactNode }, { hasError: boolean }> {
+  constructor(props: { children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false };
+  }
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  componentDidCatch(error: Error) {
+    console.error("CustomerList boundary caught", error);
+  }
+  render() {
+    if (this.state.hasError) {
+      return <div className="p-6 text-center text-red-600 font-semibold">Something went wrong loading customers.</div>;
+    }
+    return this.props.children;
+  }
+}
+
+const TableSkeleton = () => (
+  <div className="bg-white rounded-2xl shadow-sm border border-slate-200">
+    <div className="p-5 border-b border-slate-100 bg-slate-50/50 flex justify-between items-center">
+      <div className="h-6 w-48 bg-slate-100 rounded animate-pulse" />
+      <div className="h-10 w-40 bg-slate-100 rounded animate-pulse" />
+    </div>
+    <div className="p-5 space-y-3">
+      {[1,2,3,4,5].map((key) => <div key={key} className="h-12 bg-slate-100 rounded animate-pulse" />)}
+    </div>
+  </div>
+);
+
 const CustomerPurchased: React.FC = () => {
+  const navigate = useNavigate();
+  const [searchTerm, setSearchTerm] = useState("");
+  const [sortBy, setSortBy] = useState("newest");
+
   const {
     receiptRef,
     customers,
@@ -24,41 +59,59 @@ const CustomerPurchased: React.FC = () => {
     setShowReceipt,
     receiptData,
     isProcessing,
+    isLoading,
+    isRefreshing,
+    staticMetrics,
+    currentPage,
+    pageSize,
+    setCurrentPage,
     handleBackToList,
     handlePrintReceipt,
     handleViewCustomer,
-    handlePrint
+    handlePrint,
+    refresh,
   } = useCustomerList();
 
-  const navigate = useNavigate();
-  const [searchTerm, setSearchTerm] = useState("");
-  const [sortBy, setSortBy] = useState("newest");
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, sortBy, setCurrentPage]);
 
-  const filteredCustomers = customers
-    .filter(customer => 
-      customer.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (customer.phone && customer.phone.includes(searchTerm))
-    )
-    .sort((a, b) => {
-      if (sortBy === "name-asc") return a.name.localeCompare(b.name);
-      if (sortBy === "name-desc") return b.name.localeCompare(a.name);
-      if (sortBy === "newest") return String(b.id || "").localeCompare(String(a.id || ""), undefined, { numeric: true });
-      if (sortBy === "oldest") return String(a.id || "").localeCompare(String(b.id || ""), undefined, { numeric: true });
-      return 0;
-    });
+  const filteredCustomers = useMemo(() => {
+    const term = searchTerm.toLowerCase();
+    const sorted = customers
+      .filter((customer) =>
+        customer.name.toLowerCase().includes(term) ||
+        (customer.phone && customer.phone.includes(searchTerm))
+      )
+      .sort((a, b) => {
+        if (sortBy === "name-asc") return a.name.localeCompare(b.name);
+        if (sortBy === "name-desc") return b.name.localeCompare(a.name);
+        if (sortBy === "newest") return String(b.id || "").localeCompare(String(a.id || ""), undefined, { numeric: true });
+        if (sortBy === "oldest") return String(a.id || "").localeCompare(String(b.id || ""), undefined, { numeric: true });
+        return 0;
+      });
+    return sorted;
+  }, [customers, searchTerm, sortBy]);
+
+  const totalPages = useMemo(() => Math.ceil(filteredCustomers.length / pageSize), [filteredCustomers.length, pageSize]);
+  const paginatedCustomers = useMemo(() => {
+    const start = (currentPage - 1) * pageSize;
+    return filteredCustomers.slice(start, start + pageSize);
+  }, [currentPage, filteredCustomers, pageSize]);
 
   return (
-    <PageLayout className="p-0 bg-slate-50 min-h-screen animate-slideInUp">
-      <div className="max-w-[1920px] mx-auto p-4 sm:p-6 lg:p-8">
-        {viewMode === "list" ? (
-          <>
-            <div className="mb-6">
-              <Breadcrumb
-                title="Customer Lists"
-                links={[{ text: "Dashboard", link: "/dashboard" }]}
-                active="Customer Lists"
-              />
-            </div>
+    <CustomerErrorBoundary>
+      <PageLayout className="p-0 bg-slate-50 min-h-screen animate-slideInUp animate-once"> 
+        <div className="max-w-[1920px] mx-auto p-4 sm:p-6 lg:p-8">
+          {viewMode === "list" ? (
+            <>
+              <div className="mb-6">
+                <Breadcrumb
+                  title="Customer Lists"
+                  links={[{ text: "Dashboard", link: "/dashboard" }]}
+                  active="Customer Lists"
+                />
+              </div>
 
               {/* Customer Table Card */}
               <div className="bg-white rounded-2xl shadow-sm overflow-hidden">
@@ -73,6 +126,7 @@ const CustomerPurchased: React.FC = () => {
                     <div>
                       <h1 className="text-xl font-bold text-slate-800">Customer Records</h1>
                       <p className="text-slate-500 text-xs font-medium">Manage purchase history and customer details</p>
+                      <p className="text-xs text-slate-400">Static: {staticMetrics.totalCustomers} customers • {staticMetrics.totalPurchasedItems} items • {staticMetrics.categoryCount} categories</p>
                     </div>
                   </div>
 
@@ -105,11 +159,22 @@ const CustomerPurchased: React.FC = () => {
                       icon={<FiFilter className="text-slate-400" />}
                     />
 
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => refresh()}
+                      className="w-full sm:w-auto flex items-center gap-2"
+                      title="Refresh customers"
+                    >
+                      <FiRefreshCw className={`w-4 h-4 ${isRefreshing ? "animate-spin" : ""}`} />
+                      Refresh
+                    </Button>
+
                     <Link to="/customerpurchased/addcustomer" className="w-full sm:w-auto">
                       <Button 
                         variant="primary" 
                         className="w-full sm:w-auto shadow-blue-200"
-                        icon={<FiUserPlus className="text-lg" />}
+                        icon={<FiUserPlus className="text-lg w-6 h-8" />}
                       >
                         New Customer
                       </Button>
@@ -117,36 +182,67 @@ const CustomerPurchased: React.FC = () => {
                   </div>
                 </div>
                 <div className="p-0">
-                  <CustomerTable
-                    customers={filteredCustomers}
-                    onViewCustomer={handleViewCustomer}
-                    onAddProducts={(customer) => navigate('/customerpurchased/addproducts', { state: { customerId: customer.id } })}
-                  />
+                  {isLoading && customers.length === 0 ? (
+                    <TableSkeleton />
+                  ) : (
+                    <Suspense fallback={<TableSkeleton />}>
+                      <CustomerTable
+                        customers={paginatedCustomers}
+                        onViewCustomer={handleViewCustomer}
+                        onAddProducts={(customer) => navigate('/customerpurchased/addproducts', { state: { customerId: customer.id } })}
+                      />
+                    </Suspense>
+                  )}
+                </div>
+
+                {/* Pagination */}
+                <div className="flex justify-between items-center px-5 py-4 border-t border-slate-100 bg-slate-50 text-sm text-slate-600">
+                  <div>Page {currentPage} of {totalPages || 1} • Page size {pageSize}</div>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={currentPage <= 1}
+                      onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                    >
+                      Prev
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={currentPage >= totalPages}
+                      onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                    >
+                      Next
+                    </Button>
+                  </div>
                 </div>
               </div>
             </>
           ) : (
-            <CustomerDetailsView
-              customer={selectedCustomer!}
-              inventoryItems={inventoryItems}
-              newlyAddedProducts={newlyAddedProducts}
-              onBack={handleBackToList}
-              onPrintReceipt={handlePrintReceipt}
-              onAddProduct={() => navigate('/customerpurchased/addproducts', { state: { customerId: selectedCustomer?.id } })}
-            />
+            <Suspense fallback={<div className="bg-white rounded-2xl p-8 shadow-sm">Loading details...</div>}>
+              <CustomerDetailsView
+                customer={selectedCustomer!}
+                inventoryItems={inventoryItems}
+                newlyAddedProducts={newlyAddedProducts}
+                onBack={handleBackToList}
+                onPrintReceipt={handlePrintReceipt}
+                onAddProduct={() => navigate('/customerpurchased/addproducts', { state: { customerId: selectedCustomer?.id } })}
+              />
+            </Suspense>
           )}
         </div>
 
-        {/* Modal removed: add-products is now a dedicated page */}
-
-        {/* Receipt Modal - Same as CustomerAdd */}
-        <ReceiptModal
-          show={showReceipt}
-          receiptData={receiptData}
-          receiptRef={receiptRef}
-          onClose={() => setShowReceipt(false)}
-          onPrint={handlePrint}
-        />
+        {/* Receipt Modal */}
+        <Suspense fallback={null}>
+          <ReceiptModal
+            show={showReceipt}
+            receiptData={receiptData}
+            receiptRef={receiptRef}
+            onClose={() => setShowReceipt(false)}
+            onPrint={handlePrint}
+          />
+        </Suspense>
 
         {/* Processing Overlay */}
         {isProcessing && (
@@ -160,6 +256,7 @@ const CustomerPurchased: React.FC = () => {
         )}
         <ScrollToTopButton />
     </PageLayout>
+    </CustomerErrorBoundary>
   );
 };
 

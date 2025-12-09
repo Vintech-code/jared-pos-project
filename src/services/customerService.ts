@@ -76,6 +76,22 @@ export interface CustomerPayload {
   }>;
 }
 
+export interface PurchasePayload {
+  customerId?: string;
+  customer?: { name: string; phone?: string | null; purchase_date?: string };
+  products: Array<{
+    product_id: string;
+    variant_id: string;
+    product_name: string;
+    category: string;
+    unit: string;
+    quantity: number;
+    purchase_date: string;
+  }>;
+  amount_paid: number;
+  purchase_date?: string;
+}
+
 export interface AddProductsPayload {
   products: Array<{
     product_id: string;
@@ -93,7 +109,7 @@ class CustomerService {
    * Fetch all customers
    */
   async fetchCustomers(): Promise<Customer[]> {
-    const response = await API.get<Customer[]>("/customers");
+    const response = await API.get<Customer[]>("/customers", { timeout: 40000 });
     return response.data;
   }
 
@@ -101,7 +117,7 @@ class CustomerService {
    * Fetch single customer
    */
   async fetchCustomer(customerId: string): Promise<Customer> {
-    const response = await API.get<Customer>(`/customers/${customerId}`);
+    const response = await API.get<Customer>(`/customers/${customerId}`, { timeout: 40000 });
     return response.data;
   }
 
@@ -109,7 +125,7 @@ class CustomerService {
    * Fetch all inventory items
    */
   async fetchInventory(): Promise<InventoryItem[]> {
-    const response = await API.get("/products");
+    const response = await API.get("/products", { timeout: 40000 });
     return response.data.map((item: any) => this.transformInventoryItem(item));
   }
 
@@ -129,6 +145,25 @@ class CustomerService {
   async createCustomerWithProducts(payload: { products: Array<{ product_name: string; category: string; unit: string; quantity: number; purchase_date: string | null }>; amount_paid: number; }): Promise<{ id?: string }> {
     const response = await API.post('/customers', payload as any);
     return { id: response.data?.id || response.data?.customer?.id };
+  }
+
+  /**
+   * Process a full purchase (create/update customer, deduct inventory, log notification) in one call.
+   */
+  async processPurchase(payload: PurchasePayload): Promise<{ reference: string; customer: Customer; items: number }> {
+    const response = await API.post<{ reference: string; customer: Customer; items: number }>(
+      '/customers/purchase',
+      {
+        customer_id: payload.customerId,
+        customer: payload.customer,
+        purchase_date: payload.purchase_date,
+        amount_paid: payload.amount_paid,
+        products: payload.products,
+      },
+      { timeout: 40000 }
+    );
+
+    return response.data;
   }
 
   /**

@@ -10,7 +10,7 @@ import './index.css';
 import HomePage from './pages/homepage';
 import Login from './pages/login';
 {/*Management*/}
-import AdminProfile from './pages/AdminProfile/AdminProfile';
+
 import Inventory from './pages/InventoryInfo/Inventory';
 import AddProduct from './pages/InventoryInfo/AddProduct';
 import EditProduct from './pages/InventoryInfo/EditProduct';
@@ -22,6 +22,7 @@ import { UserProvider } from './contexts/UserContext';
 import { SidebarProvider } from './contexts/SidebarContext';
 import AddProductsToCustomer from './pages/CustomerInfo/AddProductsToCustomer';
 import Dashboard from './pages/Dashboard';
+import ActivityLogs from './pages/ActivityLogs/ActivityLogs';
 
 
 createRoot(document.getElementById('root')!).render(
@@ -33,7 +34,6 @@ createRoot(document.getElementById('root')!).render(
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/login" element={<Login />} />
-        <Route path="/admin" element={<AdminProfile />} />
         <Route path="/damageproducts" element={<DamagedProducts />} />
         <Route path="/inventory" element={<Inventory />} />
         <Route path="/inventory/addproduct" element={<AddProduct />} />
@@ -43,6 +43,7 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/customerpurchased" element={<CustomerPurchased />} />
         <Route path="/customerpurchased/addcustomer" element={<CustomerAdd />} />
         <Route path="/customerpurchased/addproducts" element={<AddProductsToCustomer />} />
+        <Route path="/activitylogs" element={<ActivityLogs />} />
       </Routes>
       </SidebarProvider>
       </UserProvider>

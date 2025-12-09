@@ -1,4 +1,4 @@
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, memo } from 'react';
 import { Grid, html } from 'gridjs';
 import 'gridjs/dist/theme/mermaid.css';
 import ProfileImages from '../../assets/images/faces/14.jpg';
@@ -138,4 +138,4 @@ const CustomerTable: React.FC<CustomerTableProps> = ({
   return <div ref={gridRef}></div>;
 };
 
-export default CustomerTable;
+export default memo(CustomerTable);
