@@ -1,12 +1,11 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Button from '../components/ui/Button';
-import { HardHat } from 'lucide-react';
 import logo from '../assets/images/background/jared.jpg';
 import API from '../api';
 import axios from 'axios';
 
-import illustration from '../assets/images/background/illustration.svg'; // UPDATE THIS PATH
+import illustration from '../assets/images/background/illustration.svg';
 
 const Login: React.FC = () => {
     const [username, setUsername] = useState('');
@@ -35,11 +34,9 @@ const Login: React.FC = () => {
 
                 const { token } = response.data;
                 localStorage.setItem('authToken', token);
-                // Clear error state on success
                 setError('');
                 navigate('/dashboard');
             } catch (err: unknown) {
-                // Provide clearer feedback and handle timeouts/network errors
                 if (axios.isAxiosError(err)) {
                     if (err.code === 'ECONNABORTED') {
                         setError('Request timed out. Please try again.');
@@ -58,14 +55,11 @@ const Login: React.FC = () => {
     };
 
     return (
-        // Split Screen Layout
         <div className="flex min-h-screen w-full font-sans">
             
-            {/* LEFT SIDE: Illustration & Branding (The SVG part) */}
+            {/* LEFT SIDE: Illustration & Branding */}
             <div className="hidden md:flex w-1/2 bg-red-50 flex-col items-center justify-center p-12 relative">
-                {/* SVG Illustration Container */}
                 <div className="w-full max-w-md mb-8">
-                    {/* Replace src with your actual SVG file variable */}
                     <img 
                         src={illustration} 
                         alt="Exam Mastery Hub Illustration" 
@@ -78,7 +72,6 @@ const Login: React.FC = () => {
                     <p className="text-gray-500 max-w-sm mx-auto">
                         Building Your Dreams with Quality and Reliability
                     </p>
-                    {/* Carousel Dots Decoration */}
                     <div className="flex gap-2 justify-center mt-6">
                         <div className="w-2 h-2 rounded-full bg-red-200"></div>
                         <div className="w-2 h-2 rounded-full bg-red-200"></div>
@@ -97,27 +90,12 @@ const Login: React.FC = () => {
                         <div className="flex justify-center mb-4">
                             <img src={logo} alt="Jared Logo" className="w-20 h-20 rounded-full object-cover shadow-md" />
                         </div>
-                        <h1 className="font-serif text-3xl font-bold text-gray-800 tracking-wide flex items-center justify-center gap-1">
+                        <h1 className="font-serif text-4xl font-bold text-gray-800 tracking-wide flex items-center justify-center gap-1">
                             <span>J</span>
-                            
-                            {/* Letter A with Hard Hat */}
-                            <div className="relative group">
-                                {/* - absolute: takes it out of flow
-                                    - -top-[1.1rem]: Moves it up (adjust this pixel value to make it closer/further)
-                                    - left-1/2 -translate-x-1/2: Perfectly centers it horizontally over the A
-                                    - text-primaryMid: Uses your red brand color for the hat
-                                */}
-                                <HardHat 
-                                    className="absolute -top-[1.1rem] left-1/2 -translate-x-1/2 w-6 h-6 text-primaryMid fill-current" 
-                                    strokeWidth={1.5}
-                                />
-                                <span>A</span>
-                            </div>
-
+                            <span>A</span>
                             <span>RED</span>
                             
-                            {/* Construction Text in Red/Orange to match your image */}
-                            <span className="text-primaryMid ml-2 font-semibold">CONSTRUCTION</span>
+                            <span className="text-primaryMid ml-2 font-semibold">BUILD</span>
                         </h1>
                     </div>
 
@@ -125,31 +103,31 @@ const Login: React.FC = () => {
 
                     <form onSubmit={handleLogin} className="space-y-6">
                         <div>
-                            <label className="block text-gray-500 text-sm mb-2">Username or email</label>
+                            <label className="block text-gray-600 text-sm font-medium mb-2">Username or email</label>
                             <input 
                                 type="text" 
                                 value={username}
                                 onChange={(e) => setUsername(e.target.value)}
-                                placeholder="Username" 
-                                className={`w-full px-4 py-3 text-gray-700 border ${inputError.username ? 'border-red-500' : 'border-gray-200'} rounded-lg focus:outline-none focus:border-green-500 focus:ring-1 focus:ring-green-500 transition-colors`}
+                                placeholder="Enter your username" 
+                                className="login-input w-full px-4 py-3 text-gray-700 border-2 border-gray-300 rounded-lg transition-all duration-200 placeholder-gray-400 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-300"
                                 disabled={isLoading}
                             />
-                            {inputError.username && <p className="text-red-500 text-xs mt-1">{inputError.username}</p>}
+                            {inputError.username && <p className="text-red-500 text-xs mt-2">{inputError.username}</p>}
                         </div>
 
                         <div>
-                            <label className="block text-gray-500 text-sm mb-2">Password</label>
+                            <label className="block text-gray-600 text-sm font-medium mb-2">Password</label>
                             <input 
                                 type="password" 
                                 value={password}
                                 onChange={(e) => setPassword(e.target.value)}
-                                placeholder="Password" 
-                                className={`w-full px-4 py-3 text-gray-700 border ${inputError.password ? 'border-red-500' : 'border-gray-200'} rounded-lg focus:outline-none focus:border-green-500 focus:ring-1 focus:ring-green-500 transition-colors`}
+                                placeholder="Enter your password" 
+                                className="login-input w-full px-4 py-3 text-gray-700 border-2 border-gray-300 rounded-lg transition-all duration-200 placeholder-gray-400 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-300"
                                 disabled={isLoading}
                             />
                              <div className="flex justify-between items-center mt-2">
                                 {inputError.password ? <p className="text-red-500 text-xs">{inputError.password}</p> : <div></div>}
-                                <a href="#" className="text-sm text-red-400 hover:underline font-medium">Forgot password?</a>
+                                <a href="#" className="text-sm text-red-500 hover:text-red-700 hover:underline font-medium transition-colors">Forgot password?</a>
                             </div>
                         </div>
 

@@ -90,7 +90,7 @@ const AddProduct: React.FC = () => {
                     value={formData.name} 
                     onChange={handleChange} 
                     placeholder="Product Name" 
-                    className="w-full px-4 py-2lg rounded-lg text-sm focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all font-medium" 
+                    className="login-input w-full px-4 py-2lg rounded-lg text-sm focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all font-medium" 
                   />
                   <p className="text-xs text-slate-400 mt-1">*Product Name should not exceed 30 characters</p>
                 </div>
@@ -112,7 +112,7 @@ const AddProduct: React.FC = () => {
                         value={newCategory}
                         onChange={(e) => setNewCategory(e.target.value)}
                         placeholder="Add new category"
-                        className="flex-1 px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                        className="login-input flex-1 px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
                       />
                       <Button
                         type="button"
@@ -134,7 +134,7 @@ const AddProduct: React.FC = () => {
                       value={formData.sku} 
                       onChange={handleChange} 
                       placeholder="Product SKU" 
-                      className="w-full px-4 py-2lg rounded-lg text-sm focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all font-medium" 
+                      className="login-input w-full px-4 py-2lg rounded-lg text-sm focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all font-medium" 
                     />
                   </div>
                 </div>
@@ -165,7 +165,7 @@ const AddProduct: React.FC = () => {
                       onChange={handleChange} 
                       disabled={isVariantMode}
                       placeholder="0.00" 
-                      className={`w-full px-4 py-2.5 border rounded-lg text-sm focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all font-medium ${isVariantMode ? 'bg-slate-100 text-slate-400' : 'bg-white border-slate-200'}`} 
+                      className={`w-full px-4 py-2.5 border rounded-lg text-sm login-input focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all font-medium ${isVariantMode ? 'bg-slate-100 text-slate-400' : 'bg-white border-slate-200'}`} 
                     />
                   </div>
 
@@ -180,7 +180,7 @@ const AddProduct: React.FC = () => {
                       onChange={handleChange} 
                       disabled={isVariantMode}
                       placeholder="0" 
-                      className={`w-full px-4 py-2.5 border rounded-lg text-sm focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all font-medium ${isVariantMode ? 'bg-slate-100 text-slate-400' : 'bg-white border-slate-200'}`} 
+                      className={`w-full px-4 py-2.5 border rounded-lg text-sm login-input focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all font-medium ${isVariantMode ? 'bg-slate-100 text-slate-400' : 'bg-white border-slate-200'}`} 
                     />
                   </div>
                 </div>
@@ -221,9 +221,9 @@ const AddProduct: React.FC = () => {
                             </div>
                           </div>
                           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                             <input type="text" placeholder="Unit Label" value={variant.unitLabel} onChange={(e) => handleVariantChange(variant.tempId, 'unitLabel', e.target.value)} className="col-span-2 px-3 py-2 bg-whilg rounded text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none" />
-                             <input type="number" placeholder="Price" value={variant.unitPrice} onChange={(e) => handleVariantChange(variant.tempId, 'unitPrice', e.target.value)} className="px-3 py-2 bg-whilg rounded text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none" />
-                             <input type="number" placeholder="Qty" value={variant.quantity} onChange={(e) => handleVariantChange(variant.tempId, 'quantity', e.target.value)} className="px-3 py-2 bg-whilg rounded text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none" />
+                             <input type="text" placeholder="Unit Label" value={variant.unitLabel} onChange={(e) => handleVariantChange(variant.tempId, 'unitLabel', e.target.value)} className="login-input col-span-2 px-3 py-2 bg-whilg rounded text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none" />
+                             <input type="number" placeholder="Price" value={variant.unitPrice} onChange={(e) => handleVariantChange(variant.tempId, 'unitPrice', e.target.value)} className="login-input px-3 py-2 bg-whilg rounded text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none" />
+                             <input type="number" placeholder="Qty" value={variant.quantity} onChange={(e) => handleVariantChange(variant.tempId, 'quantity', e.target.value)} className="login-input px-3 py-2 bg-whilg rounded text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none" />
                           </div>
                         </div>
                       ))}

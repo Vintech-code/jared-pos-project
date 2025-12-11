@@ -190,7 +190,7 @@ const CustomerAdd: React.FC = () => {
                     placeholder="Search products..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full pl-9 pr-3 py-2.5 bg-slate-50 rounded-lg text-sm focus:outline-none focus:border-blue-500 focus:bg-white transition-all font-medium"
+                    className="login-input w-full pl-9 pr-3 py-2.5 bg-slate-50 rounded-lg text-sm focus:outline-none focus:border-blue-500 focus:bg-white transition-all font-medium"
                     autoFocus
                   />
                   <svg
@@ -264,14 +264,14 @@ const CustomerAdd: React.FC = () => {
                     placeholder="Customer Name *"
                     value={customer.name}
                     onChange={(e) => setCustomer({ ...customer, name: e.target.value })}
-                    className={`w-full bg-slate-50 border ${errors.name ? "border-rose-400" : "border-slate-200"} rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 font-semibold text-slate-800 placeholder-slate-400 transition-all`}
+                    className={`w-full bg-slate-50 border ${errors.name ? "border-rose-400" : "border-slate-200"} login-input rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 font-semibold text-slate-800 placeholder-slate-400 transition-all`}
                   />
                   <input
                     type="tel"
                     placeholder="Phone Number (Optional)"
                     value={customer.phone}
                     onChange={(e) => setCustomer({ ...customer, phone: e.target.value })}
-                    className="w-full bg-slate-50 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 font-semibold text-slate-800 placeholder-slate-400 transition-all"
+                    className="login-input w-full bg-slate-50 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 font-semibold text-slate-800 placeholder-slate-400 transition-all"
                   />
                 </div>
               </div>

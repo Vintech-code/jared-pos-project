@@ -4,10 +4,8 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import 'bootstrap/dist/css/bootstrap.min.css';
 import './assets/css/style.css';
 import './index.css';
-{/*Main*/}
 
 {/*Pages*/}
-import HomePage from './pages/homepage';
 import Login from './pages/login';
 {/*Management*/}
 
@@ -32,8 +30,7 @@ createRoot(document.getElementById('root')!).render(
       <SidebarProvider>
     {/* <RouteChangeLoader />*/}
       <Routes>
-        <Route path="/" element={<HomePage />} />
-        <Route path="/login" element={<Login />} />
+        <Route path="/" element={<Login />} />
         <Route path="/damageproducts" element={<DamagedProducts />} />
         <Route path="/inventory" element={<Inventory />} />
         <Route path="/inventory/addproduct" element={<AddProduct />} />

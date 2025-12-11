@@ -4,58 +4,74 @@ interface PaginationProps {
   currentPage: number;
   totalPages: number;
   onPageChange: (page: number) => void;
+  itemsCount?: number;
+  pageSize?: number;
 }
 
 const Pagination: React.FC<PaginationProps> = ({
   currentPage,
   totalPages,
   onPageChange,
+  itemsCount = 0,
+  pageSize = 10,
 }) => {
   if (totalPages <= 1) return null;
 
+  const startItem = (currentPage - 1) * pageSize + 1;
+  const endItem = Math.min(currentPage * pageSize, itemsCount);
+
   return (
-    <div className="flex justify-center items-center mt-6 gap-2">
-      <button
-        onClick={() => onPageChange(Math.max(1, currentPage - 1))}
-        className="bg-white border-2 border-construction text-construction hover:bg-construction hover:text-white px-5 py-2.5 rounded-xl font-semibold disabled:opacity-50 disabled:cursor-not-allowed transition-all"
-        disabled={currentPage === 1}
-      >
-        ← Previous
-      </button>
-      <div className="flex gap-1">
-        {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-          let pageNum;
-          if (totalPages <= 5) {
-            pageNum = i + 1;
-          } else if (currentPage <= 3) {
-            pageNum = i + 1;
-          } else if (currentPage >= totalPages - 2) {
-            pageNum = totalPages - 4 + i;
-          } else {
-            pageNum = currentPage - 2 + i;
-          }
-          return (
-            <button
-              key={pageNum}
-              onClick={() => onPageChange(pageNum)}
-              className={`w-10 h-10 rounded-lg font-semibold transition-all ${
-                currentPage === pageNum
-                  ? 'bg-construction text-white shadow-md'
-                  : 'bg-white border border-neutral-200 text-neutral-700 hover:border-construction'
-              }`}
-            >
-              {pageNum}
-            </button>
-          );
-        })}
+    <div className="border-t border-slate-200 bg-slate-50 px-4 py-3 flex items-center justify-between">
+      <span className="text-xs text-slate-500">
+        {itemsCount > 0 ? (
+          <>
+            Showing <span className="font-medium text-slate-900">{startItem}</span> to <span className="font-medium text-slate-900">{endItem}</span> of <span className="font-medium text-slate-900">{itemsCount}</span>
+          </>
+        ) : (
+          <>Page {currentPage} of {totalPages}</>
+        )}
+      </span>
+      
+      <div className="flex items-center gap-1.5">
+        <button
+          onClick={() => onPageChange(currentPage - 1)}
+          disabled={currentPage === 1}
+          className="px-3 py-1.5 text-xs font-medium rounded-md bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-slate-300 disabled:opacity-50 disabled:cursor-not-allowed transition"
+        >
+          Previous
+        </button>
+        
+        <div className="hidden sm:flex items-center gap-1">
+          {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+            let pNum = i + 1;
+            if (currentPage > 3 && totalPages > 5) pNum = currentPage - 2 + i;
+            if (pNum > totalPages) return null;
+            
+            return (
+              <button
+                key={pNum}
+                onClick={() => onPageChange(pNum)}
+                className={`
+                  w-8 h-8 flex items-center justify-center text-xs rounded-md font-medium transition
+                  ${currentPage === pNum 
+                    ? 'bg-indigo-600 text-white shadow-sm' 
+                    : 'bg-transparent text-slate-600 hover:bg-slate-200/50'}
+                `}
+              >
+                {pNum}
+              </button>
+            );
+          })}
+        </div>
+
+        <button
+          onClick={() => onPageChange(currentPage + 1)}
+          disabled={currentPage === totalPages}
+          className="px-3 py-1.5 text-xs font-medium rounded-md bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-slate-300 disabled:opacity-50 disabled:cursor-not-allowed transition"
+        >
+          Next
+        </button>
       </div>
-      <button
-        onClick={() => onPageChange(Math.min(totalPages, currentPage + 1))}
-        className="bg-white border-2 border-construction text-construction hover:bg-construction hover:text-white px-5 py-2.5 rounded-xl font-semibold disabled:opacity-50 disabled:cursor-not-allowed transition-all"
-        disabled={currentPage === totalPages}
-      >
-        Next →
-      </button>
     </div>
   );
 };

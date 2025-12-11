@@ -136,7 +136,7 @@ const ReportFilters: React.FC<ReportFiltersProps> = ({
           <input
             type="text"
             placeholder={getSearchPlaceholder()}
-            className="w-full border-2 border-gray-300 hover:border-blue-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 rounded-xl py-3 pl-12 pr-4 transition-all duration-200 outline-none text-sm"
+            className="login-input w-full border-2 border-gray-300 hover:border-blue-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 rounded-xl py-3 pl-12 pr-4 transition-all duration-200 outline-none text-sm"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
           />

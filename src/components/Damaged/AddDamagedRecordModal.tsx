@@ -456,7 +456,7 @@ const AddDamagedRecordModal: React.FC<AddDamagedRecordModalProps> = ({ isOpen, o
                         type="number"
                         value={item.quantity}
                         onChange={(e) => handleQuantityChange(item.id, e.target.value)}
-                        className="w-full px-3 py-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
+                        className="login-input w-full px-3 py-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
                         min="1"
                         max={maxAllowed ?? undefined}
                       />

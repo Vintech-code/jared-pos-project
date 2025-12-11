@@ -227,7 +227,13 @@ const DamagedProducts: React.FC = () => {
 						)}
 					</div>
 
-					<Pagination currentPage={currentPage} totalPages={totalPages} onPageChange={setCurrentPage} />
+					<Pagination 
+						currentPage={currentPage} 
+						totalPages={totalPages} 
+						onPageChange={setCurrentPage}
+						itemsCount={recordsView.length}
+						pageSize={pageSize}
+					/>
 				</div>
 
 				<Suspense fallback={null}>

@@ -1,13 +1,22 @@
 import { useCallback, useEffect, useMemo, useState, lazy, Suspense } from 'react';
+import { 
+  Bell, 
+  Search, 
+  RefreshCcw, 
+  X,
+  CheckCircle2,
+  AlertCircle,
+  FileText
+} from 'lucide-react';
 import AdvancedDateRangePicker from '../../components/ui/AdvancedDateRangePicker';
-import Select from 'react-select';
 import { endOfDay, startOfDay } from 'date-fns';
 import PageLayout from '../../components/PageLayout';
+import Breadcrumb from '../../components/breadcrumbs';
+import FilterDropdown from '../../components/FilterDropdown';
 import { notificationService, type Notification } from '../../services/notificationService';
-import {
-  formatNotificationDate
-} from '../../utils/notificationHelpers';
+import { formatNotificationDate } from '../../utils/notificationHelpers';
 
+// --- Constants & Types ---
 const typeLabels: Record<string, string> = {
   product_added: 'Product Added',
   inventory_update: 'Inventory Updated',
@@ -26,32 +35,33 @@ const typeLabels: Record<string, string> = {
   inventory_deducted: 'Inventory Deducted'
 };
 
-const statusOptions = [
-  { value: 'all', label: 'All statuses' },
-  { value: 'unread', label: 'Unread only' },
-  { value: 'read', label: 'Read only' }
-];
-
 const typeOptions = Object.entries(typeLabels).map(([value, label]) => ({ value, label }));
-
 type NotificationType = keyof typeof typeLabels | string;
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 10;
 const CACHE_KEY = 'activityLogsCache_v1';
 
-const LogList = lazy(() => import('./LogList.tsx')); // defer heavier list rendering
+// Lazy load the inner list to keep interaction snappy
+const LogList = lazy(() => import('./LogList.tsx'));
 
 const ActivityLogs = () => {
+  // --- State ---
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [, setError] = useState<string | null>(null);
+  
+  // Filters
   const [startDate, setStartDate] = useState<Date | null>(null);
   const [endDate, setEndDate] = useState<Date | null>(null);
   const [selectedType, setSelectedType] = useState<NotificationType | null>(null);
-  const [statusFilter, setStatusFilter] = useState<'all' | 'unread' | 'read'>('all');
+  
+  // "View" Mode (Replaces the old sidebar quick access)
+  const [activeView, setActiveView] = useState<'all' | 'unread' | 'alerts' | 'purchases'>('all');
+  
   const [searchTerm, setSearchTerm] = useState('');
   const [page, setPage] = useState(1);
 
+  // --- Caching & Data Logic ---
   const hydrateFromCache = useCallback(() => {
     try {
       const cached = localStorage.getItem(CACHE_KEY);
@@ -67,9 +77,7 @@ const ActivityLogs = () => {
   const persistToCache = useCallback((data: Notification[]) => {
     try {
       localStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), data }));
-    } catch {
-      /* ignore quota */
-    }
+    } catch { /* ignore quota */ }
   }, []);
 
   const normalizeNotifications = useCallback((items: Notification[]) => (
@@ -84,23 +92,16 @@ const ActivityLogs = () => {
   const refetch = useCallback(async () => {
     setLoading(true);
     setError(null);
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 8000);
     try {
-      const [response] = await Promise.all([
-        notificationService.getNotifications()
-      ]);
+      const [response] = await Promise.all([notificationService.getNotifications()]);
       const normalized = normalizeNotifications(response.notifications || []);
       setNotifications(normalized);
       persistToCache(normalized);
     } catch (err: any) {
       const cached = hydrateFromCache();
-      if (cached) {
-        setNotifications(normalizeNotifications(cached));
-      }
-      setError('Unable to load activity right now. Using cached data when available.');
+      if (cached) setNotifications(normalizeNotifications(cached));
+      setError('Using cached data.');
     } finally {
-      clearTimeout(timeoutId);
       setLoading(false);
     }
   }, [hydrateFromCache, normalizeNotifications, persistToCache]);
@@ -114,30 +115,38 @@ const ActivityLogs = () => {
     refetch();
   }, [hydrateFromCache, normalizeNotifications, refetch]);
 
+  // --- Filtering Logic ---
   const filteredLogs = useMemo(() => {
     const term = searchTerm.trim().toLowerCase();
-    return notifications
-      .filter((notification) => {
-        const createdAt = notification.created_at ? new Date(notification.created_at) : null;
+    
+    return notifications.filter((notification) => {
+      const createdAt = notification.created_at ? new Date(notification.created_at) : null;
 
-        if (startDate && createdAt && createdAt < startOfDay(startDate)) return false;
-        if (endDate && createdAt && createdAt > endOfDay(endDate)) return false;
+      // 1. Date Range
+      if (startDate && createdAt && createdAt < startOfDay(startDate)) return false;
+      if (endDate && createdAt && createdAt > endOfDay(endDate)) return false;
 
-        if (selectedType && notification.type !== selectedType) return false;
+      // 2. Type Dropdown
+      if (selectedType && notification.type !== selectedType) return false;
 
-        if (statusFilter === 'unread' && notification.read) return false;
-        if (statusFilter === 'read' && !notification.read) return false;
+      // 3. View/Tabs Filter
+      if (activeView === 'unread' && notification.read) return false;
+      if (activeView === 'alerts') {
+        if (!['out_of_stock', 'critical_stock', 'low_stock', 'damaged_product_reported'].includes(notification.type)) return false;
+      }
+      if (activeView === 'purchases' && notification.type !== 'customer_product_added') return false;
 
-        if (term) {
-          const haystack = `${notification.message} ${notification.product_name}`.toLowerCase();
-          if (!haystack.includes(term)) return false;
-        }
+      // 4. Search
+      if (term) {
+        const haystack = `${notification.message} ${notification.product_name} ${typeLabels[notification.type] || ''}`.toLowerCase();
+        if (!haystack.includes(term)) return false;
+      }
 
-        return true;
-      })
-      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
-  }, [notifications, startDate, endDate, selectedType, statusFilter, searchTerm]);
+      return true;
+    }).sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+  }, [notifications, startDate, endDate, selectedType, activeView, searchTerm]);
 
+  // --- Pagination Logic ---
   const paginatedLogs = useMemo(() => {
     const start = (page - 1) * PAGE_SIZE;
     return filteredLogs.slice(start, start + PAGE_SIZE);
@@ -145,189 +154,224 @@ const ActivityLogs = () => {
 
   const totalPages = useMemo(() => Math.max(1, Math.ceil(filteredLogs.length / PAGE_SIZE)), [filteredLogs.length]);
 
-  const handlePageChange = useCallback((direction: 'prev' | 'next') => {
-    setPage((prev) => {
-      if (direction === 'prev') return Math.max(1, prev - 1);
-      return Math.min(totalPages, prev + 1);
-    });
-  }, [totalPages]);
+  const handlePageChange = (newPage: number) => {
+    if (newPage >= 1 && newPage <= totalPages) setPage(newPage);
+  };
+
+  const handleReset = () => {
+    setStartDate(null);
+    setEndDate(null);
+    setSelectedType(null);
+    setActiveView('all');
+    setSearchTerm('');
+    setPage(1);
+  };
+
+  const hasActiveFilters = startDate || selectedType || activeView !== 'all' || searchTerm;
 
   return (
-    <PageLayout>
-      <div className="min-h-screen bg-slate-50 px-4 py-6 md:px-8 md:py-10">
-        <div className="overflow-hidden rounded-2xl bg-gradient-to-r from-sky-500 via-blue-600 to-indigo-600 p-6 shadow-sm">
-          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-white/80">System activity</p>
-              <h1 className="mt-1 text-3xl font-bold text-white">Activity Logs</h1>
-              <p className="mt-2 text-sm text-white/80">Review every notification with clear filters and quick metrics.</p>
-            </div>
-            <div className="flex gap-3">
-              <button
-                onClick={refetch}
-                className="rounded-xl bg-white/15 px-4 py-2 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/25 focus:outline-none focus:ring-2 focus:ring-white/60"
-              >
-                Refresh
-              </button>
-              <span className="rounded-lg border border-slate-100 bg-slate-50 px-3 py-2 text-[11px] font-semibold text-slate-500">{filteredLogs.length} showing</span>
-            </div>
+    <PageLayout className="p-0 bg-slate-50 min-h-screen animate-slideInUp animate-once">
+      <div className="max-w-[1920px] mx-auto p-4 sm:p-6 lg:p-8">
+        
+        {/* Header Section */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <Breadcrumb
+              title="Activity Logs"
+              links={[{ text: "Dashboard", link: "/dashboard" }]}
+              active="System Events"
+            />
+            <p className="mt-1 text-sm text-slate-500">
+              Track inventory movements, system alerts, and user actions.
+            </p>
           </div>
-          <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-xl bg-white/10 p-4 text-white shadow-sm backdrop-blur">
-              <p className="text-xs uppercase tracking-wide text-white/70">Total logs</p>
-              <p className="mt-1 text-2xl font-semibold">{notifications.length}</p>
-            </div>
-            <div className="rounded-xl bg-white/10 p-4 text-white shadow-sm backdrop-blur">
-              <p className="text-xs uppercase tracking-wide text-white/70">Unread</p>
-              <p className="mt-1 text-2xl font-semibold text-amber-200">{notifications.filter(n => !n.read).length}</p>
-            </div>
-            <div className="rounded-xl bg-white/10 p-4 text-white shadow-sm backdrop-blur">
-              <p className="text-xs uppercase tracking-wide text-white/70">Filtered view</p>
-              <p className="mt-1 text-2xl font-semibold text-emerald-200">{filteredLogs.length}</p>
-            </div>
-            <div className="rounded-xl bg-white/10 p-4 text-white shadow-sm backdrop-blur">
-              <p className="text-xs uppercase tracking-wide text-white/70">Last updated</p>
-              <p className="mt-1 text-sm font-semibold text-white/90">Live refresh</p>
-            </div>
+          <div className="flex items-center gap-3">
+             <span className="text-xs font-medium text-slate-500 bg-white px-3 py-1.5 rounded-full border border-slate-200 shadow-sm">
+               Total Records: {notifications.length}
+             </span>
+             <button
+              onClick={refetch}
+              disabled={loading}
+              className="inline-flex items-center justify-center p-2 rounded-lg bg-white border border-slate-200 text-slate-600 hover:text-indigo-600 hover:border-indigo-100 transition shadow-sm"
+              title="Refresh Data"
+            >
+              <RefreshCcw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            </button>
           </div>
         </div>
 
-        <div className="mt-6 grid gap-4 lg:grid-cols-[2fr_1fr]">
-          <div className="rounded-2xl bg-white p-5 shadow-sm">
-            <h2 className="text-base font-semibold text-slate-900">Filters</h2>
-            <p className="text-xs text-slate-500">Narrow down results by date, type, status, or keywords.</p>
-            <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-              <div className="space-y-2 md:col-span-2">
-                <label className="text-sm font-medium text-slate-700">Date range</label>
-                <AdvancedDateRangePicker
-                  startDate={startDate}
-                  endDate={endDate}
-                  onChange={([from, to]) => { setStartDate(from); setEndDate(to); }}
-                />
+        {/* Main Content Card */}
+        <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden flex flex-col min-h-[600px]">
+          
+          {/* 1. Toolbar: Tabs & Search & Filters */}
+          <div className="border-b border-slate-100 p-4">
+            
+              {/* Single Row Container */}
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                
+                {/* LEFT SIDE: Quick Tabs + Filters */}
+                <div className="flex flex-col lg:flex-row lg:items-center gap-4">
+                    
+                    {/* Quick View Tabs */}
+                    <div className="flex p-1 bg-slate-100 rounded-lg self-start lg:self-auto">
+                    {[
+                        { id: 'all', label: 'All Activity', icon: FileText },
+                        { id: 'unread', label: 'Unread', icon: Bell },
+                        { id: 'alerts', label: 'Alerts', icon: AlertCircle },
+                        { id: 'purchases', label: 'Sales', icon: CheckCircle2 },
+                    ].map((tab) => (
+                        <button
+                        key={tab.id}
+                        onClick={() => { setActiveView(tab.id as any); setPage(1); }}
+                        className={`
+                            flex items-center gap-2 px-3 py-1.5 text-xs font-semibold rounded-md transition-all
+                            ${activeView === tab.id 
+                            ? 'bg-white text-slate-900 shadow-sm' 
+                            : 'text-slate-500 hover:text-slate-700 hover:bg-slate-200/50'}
+                        `}
+                        >
+                        <tab.icon className="w-3.5 h-3.5" />
+                        {tab.label}
+                        </button>
+                    ))}
+                    </div>
+
+                    {/* Filters (Moved Here) */}
+                    <div className="flex flex-wrap items-center gap-2">
+                        <div className="w-full sm:w-auto">
+                        <AdvancedDateRangePicker
+                            startDate={startDate}
+                            endDate={endDate}
+                            onChange={([from, to]) => { setStartDate(from); setEndDate(to); setPage(1); }}
+                        />
+                        </div>
+                        
+                        <div className="w-48">
+                        <FilterDropdown
+                            value={selectedType || ''}
+                            onChange={(val) => { setSelectedType(val || null); setPage(1); }}
+                            options={[{ value: '', label: 'All Event Types' }, ...typeOptions]}
+                            minWidth="w-full"
+                        />
+                        </div>
+
+                        {hasActiveFilters && (
+                        <button
+                            onClick={handleReset}
+                            className="flex items-center gap-1 px-3 py-2 text-xs font-medium text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-lg transition"
+                        >
+                            <X className="w-3.5 h-3.5" />
+                            Clear
+                        </button>
+                        )}
+                    </div>
+                </div>
+
+                {/* RIGHT SIDE: Search Bar */}
+                <div className="relative w-full lg:w-72 group">
+                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400 w-4 h-4 group-focus-within:text-indigo-500 transition-colors" />
+                  <input
+                    type="text"
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    placeholder="Search logs..."
+                    className="login-input w-full pl-9 pr-4 py-2 bg-slate-50 border-transparent rounded-lg text-sm focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-300 transition-all outline-none"
+                  />
+                </div>
+
               </div>
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-slate-700">Type</label>
-                <Select
-                  options={[{ value: '', label: 'All types' }, ...typeOptions]}
-                  value={selectedType ? { value: selectedType, label: typeLabels[selectedType] || selectedType } : { value: '', label: 'All types' }}
-                  onChange={(option) => setSelectedType(option?.value || null)}
-                  classNamePrefix="react-select"
-                  styles={{
-                    control: (base) => ({ ...base, borderColor: '#e2e8f0', boxShadow: 'none', borderRadius: 12 }),
-                    option: (base, state) => ({
-                      ...base,
-                      backgroundColor: state.isSelected ? '#e0f2fe' : state.isFocused ? '#f8fafc' : 'white',
-                      color: '#0f172a'
-                    })
-                  }}
-                />
-              </div>
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-slate-700">Status</label>
-                <Select
-                  options={statusOptions}
-                  value={statusOptions.find(s => s.value === statusFilter)}
-                  onChange={(option) => setStatusFilter((option?.value as 'all' | 'unread' | 'read') || 'all')}
-                  classNamePrefix="react-select"
-                  styles={{ control: (base) => ({ ...base, borderColor: '#e2e8f0', boxShadow: 'none', borderRadius: 12 }) }}
-                />
-              </div>
-              <div className="space-y-2 md:col-span-2 xl:col-span-1">
-                <label className="text-sm font-medium text-slate-700">Search</label>
-                <input
-                  type="text"
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  placeholder="Message or product..."
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                />
-              </div>
-            </div>
           </div>
 
-          <div className="space-y-3">
-            <div className="rounded-2xl bg-white p-4 shadow-sm">
-              <h3 className="text-sm font-semibold text-slate-900">Quick filters</h3>
-              <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold">
-                <button
-                  onClick={() => { setStartDate(null); setEndDate(null); setSelectedType(null); setStatusFilter('all'); setSearchTerm(''); }}
-                  className="rounded-full bg-slate-100 px-3 py-1 text-slate-700 transition hover:bg-slate-200"
-                >
-                  Clear all
-                </button>
-                <button
-                  onClick={() => setStatusFilter('unread')}
-                  className="rounded-full bg-amber-100 px-3 py-1 text-amber-800 transition hover:bg-amber-200"
-                >
-                  Unread only
-                </button>
-                <button
-                  onClick={() => setSelectedType('inventory_update')}
-                  className="rounded-full bg-blue-100 px-3 py-1 text-blue-800 transition hover:bg-blue-200"
-                >
-                  Inventory updates
-                </button>
-                <button
-                  onClick={() => setSelectedType('customer_product_added')}
-                  className="rounded-full bg-emerald-100 px-3 py-1 text-emerald-800 transition hover:bg-emerald-200"
-                >
-                  Customer purchases
-                </button>
+          {/* 2. The List Content */}
+          <div className="flex-1 overflow-y-auto relative bg-white">
+            {loading && notifications.length === 0 ? (
+              <div className="absolute inset-0 flex items-center justify-center bg-white/80 z-10">
+                <div className="flex flex-col items-center gap-3">
+                  <div className="w-8 h-8 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin" />
+                  <p className="text-sm font-medium text-indigo-900">Loading activity...</p>
+                </div>
               </div>
-            </div>
-            <div className="rounded-2xl bg-white p-4 shadow-sm">
-              <h3 className="text-sm font-semibold text-slate-900">Tips</h3>
-              <ul className="mt-2 space-y-1 text-xs text-slate-600">
-                <li>• Use start/end dates to audit a specific window.</li>
-                <li>• Status filter isolates unread confirmations.</li>
-                <li>• Type filter narrows to inventory or customer actions.</li>
-              </ul>
-            </div>
+            ) : paginatedLogs.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-20 px-4 text-center">
+                <div className="w-16 h-16 bg-slate-50 rounded-full flex items-center justify-center mb-4">
+                  <Search className="w-8 h-8 text-slate-300" />
+                </div>
+                <h3 className="text-base font-semibold text-slate-900">No activity found</h3>
+                <p className="mt-1 text-sm text-slate-500 max-w-xs mx-auto">
+                  {hasActiveFilters 
+                    ? "We couldn't find any logs matching your current filters. Try resetting them." 
+                    : "There are no activity logs in the system yet."}
+                </p>
+                {hasActiveFilters && (
+                  <button 
+                    onClick={handleReset}
+                    className="mt-4 px-4 py-2 text-sm font-medium text-indigo-600 bg-indigo-50 rounded-lg hover:bg-indigo-100 transition"
+                  >
+                    Clear all filters
+                  </button>
+                )}
+              </div>
+            ) : (
+              <Suspense fallback={<div className="p-8 text-center text-sm text-slate-500">Rendering list...</div>}>
+                <div className="divide-y divide-slate-50">
+                   <LogList
+                     logs={paginatedLogs}
+                     typeLabels={typeLabels}
+                     formatDate={formatNotificationDate}
+                   />
+                </div>
+              </Suspense>
+            )}
           </div>
-        </div>
 
-        <div className="mt-6 overflow-hidden rounded-2xl bg-white shadow-sm">
-          <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3">
-            <p className="text-sm font-semibold text-slate-800">Log entries</p>
-            <div className="flex items-center gap-2 text-xs text-slate-500">
+          {/* 4. Footer & Pagination */}
+          <div className="border-t border-slate-200 bg-slate-50 px-4 py-3 flex items-center justify-between">
+            <span className="text-xs text-slate-500">
+              Showing <span className="font-medium text-slate-900">{(page - 1) * PAGE_SIZE + 1}</span> to <span className="font-medium text-slate-900">{Math.min(page * PAGE_SIZE, filteredLogs.length)}</span> of {filteredLogs.length}
+            </span>
+            
+            <div className="flex items-center gap-1.5">
               <button
-                onClick={() => handlePageChange('prev')}
-                className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-700 disabled:opacity-50"
+                onClick={() => handlePageChange(page - 1)}
                 disabled={page === 1}
+                className="px-3 py-1.5 text-xs font-medium rounded-md bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-slate-300 disabled:opacity-50 disabled:cursor-not-allowed transition"
               >
-                Prev
+                Previous
               </button>
-              <span className="text-[11px]">Page {page} / {totalPages}</span>
+              
+              <div className="hidden sm:flex items-center gap-1">
+                {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                  let pNum = i + 1;
+                  if (page > 3 && totalPages > 5) pNum = page - 2 + i;
+                  if (pNum > totalPages) return null;
+                  
+                  return (
+                    <button
+                      key={pNum}
+                      onClick={() => handlePageChange(pNum)}
+                      className={`
+                        w-8 h-8 flex items-center justify-center text-xs rounded-md font-medium transition
+                        ${page === pNum 
+                          ? 'bg-indigo-600 text-white shadow-sm' 
+                          : 'bg-transparent text-slate-600 hover:bg-slate-200/50'}
+                      `}
+                    >
+                      {pNum}
+                    </button>
+                  );
+                })}
+              </div>
+
               <button
-                onClick={() => handlePageChange('next')}
-                className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-700 disabled:opacity-50"
+                onClick={() => handlePageChange(page + 1)}
                 disabled={page === totalPages}
+                className="px-3 py-1.5 text-xs font-medium rounded-md bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-slate-300 disabled:opacity-50 disabled:cursor-not-allowed transition"
               >
                 Next
               </button>
             </div>
           </div>
-          <div className="divide-y divide-slate-100">
-            {loading ? (
-              <div className="px-5 py-4">
-                <div className="h-4 w-32 animate-pulse rounded bg-slate-100" />
-                <div className="mt-2 h-3 w-48 animate-pulse rounded bg-slate-100" />
-                <div className="mt-2 h-3 w-24 animate-pulse rounded bg-slate-100" />
-              </div>
-            ) : paginatedLogs.length === 0 ? (
-              <div className="flex flex-col items-center justify-center px-5 py-12 text-sm text-slate-500">
-                <span>No activity matches your filters.</span>
-              </div>
-            ) : (
-              <Suspense fallback={<div className="px-5 py-4 text-sm text-slate-500">Loading entries...</div>}>
-                <LogList
-                  logs={paginatedLogs}
-                  typeLabels={typeLabels}
-                  formatDate={formatNotificationDate}
-                />
-              </Suspense>
-            )}
-          </div>
+
         </div>
       </div>
     </PageLayout>

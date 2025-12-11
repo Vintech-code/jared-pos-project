@@ -6,10 +6,10 @@
 
 @layer base {
   :root {
-    /* Primary Brand Colors (Deep Construction Blue) */
-    --color-primary-start: 59 130 246; /* #3B82F6 Blue-500 */
-    --color-primary-mid: 37 99 235; /* #2563EB Blue-600 */
-    --color-primary-end: 29 78 216; /* #1D4ED8 Blue-700 */
+    /* Primary Brand Colors (Red Theme) */
+    --color-primary-start: 239 68 68; /* #EF4444 Red-500 */
+    --color-primary-mid: 220 38 38; /* #DC2626 Red-600 */
+    --color-primary-end: 185 28 28; /* #B91C1C Red-700 */
 
     /* Secondary Brand Colors (Safety Orange) */
     --color-secondary-light: 251 146 60; /* #FB923C Orange-400 */
@@ -221,6 +221,12 @@
   animation: elasticReveal 0.65s cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 .animate-once {
-  animation-fill-mode: both;
+  animation-fill-mode: both;  
   will-change: transform, opacity;
+}
+
+/* Login Input Focus States */
+.login-input:focus {
+  border-color: #007bff !important;
+  box-shadow: 0 0 0 2px rgba(2, 82, 255, 0.2) !important;
 }

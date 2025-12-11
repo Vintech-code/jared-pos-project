@@ -98,7 +98,7 @@ const CustomerDetailsView: React.FC<CustomerDetailsViewProps> = ({
         <Breadcrumb
             title="Customer Transaction Details"
             links={[
-            { text: "Home", link: "/dashboard" },
+            { text: "Dashboard", link: "/dashboard" },
             { text: "Customers", link: "/customerpurchased" },
             ]}
             active={customer?.name || "Customer Details"}
