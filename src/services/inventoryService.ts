@@ -5,6 +5,7 @@ export interface ProductVariantResponse {
   product_id: string;
   sku?: string | null;
   unit_label: string;
+  cost_price?: string | number;
   unit_price: string | number;
   quantity: number;
   conversion_factor: number;
@@ -17,6 +18,7 @@ export interface ProductResponse {
   id: string;
   name: string;
   quantity: number;
+  cost_price?: string | number;
   unit_price: string | number;
   unit_of_measurement: string;
   category?: string;
@@ -32,6 +34,7 @@ export interface ProductVariant {
   id: string;
   sku?: string | null;
   unitLabel: string;
+  costPrice?: number;
   unitPrice: number;
   quantity: number;
   conversionFactor: number;
@@ -44,6 +47,7 @@ export interface Product {
   id: string;
   name: string;
   quantity: number;
+  costPrice?: number;
   unitPrice: number;
   unitOfMeasurement: string;
   category?: string;
@@ -64,6 +68,17 @@ export interface NotificationPayload {
   product_name: string;
   quantity?: number;
 }
+
+export type CreateVariantPayload = {
+  sku?: string | null;
+  unit_label: string;
+  cost_price: number;
+  unit_price: number;
+  quantity: number;
+  conversion_factor?: number;
+  barcode?: string | null;
+  is_default?: boolean;
+};
 
 class InventoryService {
   // Fetch all products
@@ -112,6 +127,25 @@ class InventoryService {
   async receiveProduct(productId: string, quantity: number, variantId?: string) {
     const response = await API.put(`/products/${productId}/receive`, { quantity, variant_id: variantId });
     return this.transformProduct(response.data.product);
+  }
+
+  // Create a new variant for a product
+  async createVariant(productId: string, payload: CreateVariantPayload) {
+    const response = await API.post(`/products/${productId}/variants`, payload);
+    // Backend returns { variant, product }
+    if (response.data?.product) {
+      return this.transformProduct(response.data.product);
+    }
+    return response.data;
+  }
+
+  // Delete a variant from a product
+  async deleteVariant(productId: string, variantId: string) {
+    const response = await API.delete(`/products/${productId}/variants/${variantId}`);
+    if (response.data?.product) {
+      return this.transformProduct(response.data.product);
+    }
+    return response.data;
   }
 
   // Deduct product (remove stock)
@@ -181,6 +215,7 @@ class InventoryService {
       id: String(item.id),
       name: item.name,
       quantity: item.quantity,
+      costPrice: defaultVariant?.costPrice ?? this.parseNumber(item.cost_price),
       unitPrice: defaultVariant?.unitPrice ?? this.parseNumber(item.unit_price),
       unitOfMeasurement: defaultVariant?.unitLabel ?? item.unit_of_measurement,
       category: item.category,
@@ -200,6 +235,7 @@ class InventoryService {
       id: String(variant.id),
       sku: variant.sku ?? undefined,
       unitLabel: variant.unit_label,
+      costPrice: this.parseNumber(variant.cost_price),
       unitPrice: this.parseNumber(variant.unit_price),
       quantity: variant.quantity,
       conversionFactor: Number(variant.conversion_factor) || 1,

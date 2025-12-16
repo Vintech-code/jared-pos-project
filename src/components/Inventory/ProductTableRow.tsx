@@ -51,15 +51,15 @@ const ProductTableRow: React.FC<ProductTableRowProps> = ({
   
   const getStockStatus = () => {
     if (displayedQuantity === 0) {
-      return { text: 'Out of Stock', bg: 'bg-rose-100 text-rose-800', dot: 'bg-neutral-400' };
+      return { text: 'Out of Stock', bg: 'bg-rose-100 text-rose-800', dot: 'bg-rose-500' };
     }
-    if (displayedQuantity < 10) {
-      return { text: 'Critical', bg: 'bg-amber-100 text-amber-800', dot: 'bg-rose-400' };
+    if (displayedQuantity <= 10) {
+      return { text: 'Critical', bg: 'bg-red-100 text-red-800', dot: 'bg-red-500' };
     }
-    if (displayedQuantity < 50) {
-      return { text: 'Low Stock', bg: 'bg-blue-100 text-blue-800', dot: 'bg-amber-400' };
+    if (displayedQuantity <= 20) {
+      return { text: 'Low Stock', bg: 'bg-amber-100 text-amber-800', dot: 'bg-amber-500' };
     }
-    return { text: 'In Stock', bg: 'bg-emerald-100 text-emerald-800', dot: 'bg-emerald-400' };
+    return { text: 'In Stock', bg: 'bg-emerald-100 text-emerald-800', dot: 'bg-emerald-500' };
   };
 
   const status = getStockStatus();
@@ -96,6 +96,13 @@ const ProductTableRow: React.FC<ProductTableRowProps> = ({
       <td className="py-4 px-4">
         <span className="text-sm text-slate-600 bg-slate-100 px-2 py-1 rounded-md font-medium">
           {item.category || 'Uncategorized'}
+        </span>
+      </td>
+
+      {/* Updated */}
+      <td className="py-4 px-4 text-center">
+        <span className="text-sm text-slate-600 font-medium">
+          {item.updatedAt || '—'}
         </span>
       </td>
 

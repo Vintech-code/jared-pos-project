@@ -280,6 +280,7 @@ const Inventory: React.FC = () => {
                           <tr className="divide-x divide-slate-200">
                             <th className="py-4 px-4 text-left text-xs font-extrabold text-slate-500 uppercase tracking-wider">Product</th>
                             <th className="py-4 px-4 text-left text-xs font-extrabold text-slate-500 uppercase tracking-wider">Category</th>
+                            <th className="py-4 px-4 text-center text-xs font-extrabold text-slate-500 uppercase tracking-wider">Updated</th>
                             <th className="py-4 px-4 text-center text-xs font-extrabold text-slate-500 uppercase tracking-wider">Stock Level</th>
                             <th className="py-4 px-4 text-center text-xs font-extrabold text-slate-500 uppercase tracking-wider">Unit</th>
                             <th className="py-4 px-4 text-right text-xs font-extrabold text-slate-500 uppercase tracking-wider">Price</th>

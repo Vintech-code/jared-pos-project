@@ -1,6 +1,7 @@
 import React from 'react';
 import AdvancedDateRangePicker from '../ui/AdvancedDateRangePicker';
 import Breadcrumb from '../breadcrumbs'; // Assuming this component exists
+import ProfileImages from '../../assets/images/faces/15.jpg';
 
 // --- Types (Kept the same for functionality) ---
 type Product = {
@@ -135,10 +136,12 @@ const CustomerDetailsView: React.FC<CustomerDetailsViewProps> = ({
             
             {/* Customer Details Segment */}
             <div className="flex items-start gap-5 flex-grow">
-              <div className="bg-blue-600 p-4 rounded-xl shadow-lg shadow-blue-200">
-                <svg className="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20v-2c0-.656-.126-1.283-.356-1.857M9 20H4v-2a3 3 0 015-2.236M9 20v-2a3 3 0 00-5.356-1.857M12 11V9m0 2h10a2 2 0 002-2v-4a2 2 0 00-2-2H4a2 2 0 00-2 2v4a2 2 0 002 2h10zm-6 2a4 4 0 11-8 0 4 4 0 018 0z" />
-                </svg>
+              <div className="w-16 h-16 rounded-xl overflow-hidden bg-white border border-slate-200 shadow-sm">
+                <img
+                  src={ProfileImages}
+                  alt={customer?.name ? `${customer.name} profile` : 'Customer profile'}
+                  className="w-full h-full object-cover"
+                />
               </div>
               <div>
                 <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Customer ID: {customer?.id}</p>

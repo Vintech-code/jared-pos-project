@@ -1,13 +1,14 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
-import Swal from 'sweetalert2';
-import inventoryService from '../services/inventoryService';
+import inventoryService, { type Product } from '../services/inventoryService';
 import { addProductService } from '../services/addProductService';
+import { showError, showSuccess } from '../utils/sweetalert';
 
 interface ProductForm {
   name: string;
   sku: string;
+  costPrice: string;
   unitPrice: string;
   unitOfMeasurement: string;
   category?: string;
@@ -18,12 +19,19 @@ interface VariantForm {
   id?: string;
   tempId: string;
   unitLabel: string;
+  costPrice: string;
   unitPrice: string;
   sku: string;
   barcode: string;
   isDefault: boolean;
   quantity: number; // For display only
 }
+
+const normalizeVariants = (items: VariantForm[]): VariantForm[] => {
+  if (!items.length) return [];
+  const hasDefault = items.some((v) => v.isDefault);
+  return items.map((v, index) => ({ ...v, isDefault: hasDefault ? v.isDefault : index === 0 }));
+};
 
 export const useEditProduct = () => {
   const navigate = useNavigate();
@@ -32,6 +40,7 @@ export const useEditProduct = () => {
   const [formData, setFormData] = useState<ProductForm>({
     name: '',
     sku: '',
+    costPrice: '',
     unitPrice: '',
     unitOfMeasurement: '',
     category: '',
@@ -43,14 +52,19 @@ export const useEditProduct = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState('');
+  const [loadedProduct, setLoadedProduct] = useState<Product | null>(null);
   const [variants, setVariants] = useState<VariantForm[]>([]);
   const [categories, setCategories] = useState<string[]>(addProductService.getCategories());
   const [newCategory, setNewCategory] = useState('');
 
+  const [units, setUnits] = useState<string[]>(addProductService.getMeasurementUnits());
+  const [newUnit, setNewUnit] = useState('');
+
+  const canDisableVariants = !loadedProduct?.hasVariants;
+
   // Get options for dropdowns
-  const measurementUnits = addProductService.getMeasurementUnits();
   const categoryOptions = categories.map(cat => ({ label: cat, value: cat }));
-  const unitOptions = measurementUnits.map(unit => ({ label: unit, value: unit }));
+  const unitOptions = units.map(unit => ({ label: unit, value: unit }));
 
   useEffect(() => {
     const fetchProduct = async () => {
@@ -58,11 +72,13 @@ export const useEditProduct = () => {
       try {
         setIsLoading(true);
         const product = await inventoryService.getProduct(id);
+        setLoadedProduct(product);
         const isVariantProduct = product.hasVariants && product.variants.length > 0;
 
         setFormData({
           name: product.name,
           sku: isVariantProduct ? '' : (product.sku || ''),
+          costPrice: product.costPrice !== undefined ? String(product.costPrice) : '',
           unitPrice: product.unitPrice !== undefined ? String(product.unitPrice) : '',
           unitOfMeasurement: product.unitOfMeasurement || '',
           category: product.category || '',
@@ -74,16 +90,21 @@ export const useEditProduct = () => {
         }
 
         if (isVariantProduct) {
-          setVariants(product.variants.map(v => ({
-            id: v.id,
-            tempId: v.id,
-            unitLabel: v.unitLabel,
-            unitPrice: String(v.unitPrice),
-            sku: v.sku || '',
-            barcode: v.barcode || '',
-            isDefault: v.isDefault,
-            quantity: v.quantity
-          })));
+          setVariants(
+            normalizeVariants(
+              product.variants.map(v => ({
+                id: v.id,
+                tempId: v.id,
+                unitLabel: v.unitLabel,
+                costPrice: v.costPrice !== undefined ? String(v.costPrice) : '',
+                unitPrice: String(v.unitPrice),
+                sku: v.sku || '',
+                barcode: v.barcode || '',
+                isDefault: v.isDefault,
+                quantity: v.quantity
+              }))
+            )
+          );
         } else {
           setVariants([]);
         }
@@ -99,6 +120,85 @@ export const useEditProduct = () => {
 
     fetchProduct();
   }, [id]);
+
+  const emptyVariant = (): VariantForm => ({
+    id: undefined,
+    tempId: `new-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
+    unitLabel: '',
+    costPrice: '',
+    unitPrice: '',
+    sku: '',
+    barcode: '',
+    isDefault: false,
+    quantity: 0,
+  });
+
+  const mapProductVariants = (product: Product): VariantForm[] =>
+    normalizeVariants(
+      (product.variants || []).map((v) => ({
+        id: v.id,
+        tempId: v.id,
+        unitLabel: v.unitLabel,
+        costPrice: v.costPrice !== undefined ? String(v.costPrice) : '',
+        unitPrice: String(v.unitPrice),
+        sku: v.sku || '',
+        barcode: v.barcode || '',
+        isDefault: v.isDefault,
+        quantity: v.quantity,
+      }))
+    );
+
+  const addVariantRow = () => {
+    setVariants((prev) => {
+      if (prev.length === 0) {
+        const base = loadedProduct ? mapProductVariants(loadedProduct) : [];
+        return normalizeVariants([...base, emptyVariant()]);
+      }
+      return normalizeVariants([...prev, emptyVariant()]);
+    });
+  };
+
+  const disableVariants = () => {
+    // Only allow disabling when we are in "temporary" variant mode (i.e., product didn't originally have variants)
+    if (loadedProduct?.hasVariants) {
+      toast.error('This product already has variants. Variants cannot be disabled here.');
+      return;
+    }
+
+    setVariants([]);
+  };
+
+  const removeVariantRow = async (tempId: string) => {
+    const target = variants.find((v) => v.tempId === tempId);
+    if (!target) return;
+
+    // Unsaved row: just remove locally
+    if (target.tempId.startsWith('new-') || !target.id) {
+      setVariants((prev) => normalizeVariants(prev.filter((v) => v.tempId !== tempId)));
+      return;
+    }
+
+    if (!id) return;
+
+    try {
+      const updated = await inventoryService.deleteVariant(id, String(target.id));
+      // deleteVariant may return transformed product
+      if (updated && typeof updated === 'object' && 'id' in updated) {
+        const refreshed = updated as Product;
+        setLoadedProduct(refreshed);
+        setVariants(mapProductVariants(refreshed));
+      } else {
+        const refreshed = await inventoryService.getProduct(id);
+        setLoadedProduct(refreshed);
+        setVariants(mapProductVariants(refreshed));
+      }
+      toast.success('Variant removed');
+    } catch (err: any) {
+      const message = err?.response?.data?.message || 'Failed to remove variant.';
+      toast.error(message);
+      await showError('Remove failed', message);
+    }
+  };
 
   // Handle form field changes
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -121,6 +221,18 @@ export const useEditProduct = () => {
     setFormData(prev => ({ ...prev, category: newCategory.trim() }));
     setNewCategory('');
     toast.success('Category added');
+  };
+
+  const handleAddUnit = () => {
+    if (!newUnit.trim()) {
+      toast.error('Unit of measure is required');
+      return;
+    }
+    const updated = addProductService.addMeasurementUnit(newUnit);
+    setUnits(updated);
+    setFormData(prev => ({ ...prev, unitOfMeasurement: newUnit.trim() }));
+    setNewUnit('');
+    toast.success('Unit added');
   };
 
   // Handle Image Upload
@@ -150,17 +262,11 @@ export const useEditProduct = () => {
   const handleVariantChange = (tempId: string, field: keyof VariantForm, value: any) => {
     setVariants(prev => prev.map(v => {
       if (v.tempId === tempId) {
+        if (field === 'isDefault') return v;
         return { ...v, [field]: value };
       }
       return v;
     }));
-  };
-
-  const setDefaultVariant = (tempId: string) => {
-    setVariants(prev => prev.map(v => ({
-      ...v,
-      isDefault: v.tempId === tempId
-    })));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -184,20 +290,18 @@ export const useEditProduct = () => {
         toast.error("Unit of measurement is required for simple products");
         return;
       }
+      if (formData.costPrice === '' || isNaN(Number(formData.costPrice)) || Number(formData.costPrice) < 0) {
+        toast.error("Cost price is required and must be non-negative");
+        return;
+      }
       if (!formData.unitPrice) {
         toast.error("Unit price is required for simple products");
         return;
       }
     } else {
-      const hasInvalidVariant = variants.some(v => !v.unitLabel.trim() || v.unitPrice === '');
+      const hasInvalidVariant = variants.some(v => !v.unitLabel.trim() || v.costPrice === '' || v.unitPrice === '');
       if (hasInvalidVariant) {
         toast.error("Please complete all variant fields before saving");
-        return;
-      }
-
-      const hasDefaultVariant = variants.some(v => v.isDefault);
-      if (!hasDefaultVariant) {
-        toast.error("Please mark one variant as default");
         return;
       }
     }
@@ -230,34 +334,60 @@ export const useEditProduct = () => {
       submitData.append('has_variants', isVariantMode ? 'true' : 'false');
 
       if (isVariantMode) {
-        submitData.append('variants', JSON.stringify(variants.map(v => ({
+        const normalized = normalizeVariants(variants);
+        setVariants(normalized);
+
+        const newVariants = normalized.filter((v) => v.tempId.startsWith('new-') || !v.id);
+        const existingVariants = normalized.filter((v) => v.id && !v.tempId.startsWith('new-'));
+
+        // Create any new variants first (backend update endpoint only accepts existing IDs)
+        if (newVariants.length > 0) {
+          await Promise.all(
+            newVariants.map((v) =>
+              inventoryService.createVariant(id, {
+                unit_label: v.unitLabel,
+                cost_price: parseFloat(v.costPrice) || 0,
+                unit_price: parseFloat(v.unitPrice) || 0,
+                quantity: 0,
+                conversion_factor: 1,
+                sku: v.sku.trim() || null,
+                barcode: v.barcode.trim() || null,
+                is_default: false,
+              })
+            )
+          );
+
+          // Refresh local state so the new variants appear with real IDs
+          const refreshed = await inventoryService.getProduct(id);
+          setLoadedProduct(refreshed);
+          setVariants(mapProductVariants(refreshed));
+        }
+
+        submitData.append('variants', JSON.stringify(existingVariants.map(v => ({
           id: v.id?.startsWith('new-') ? null : v.id,
           unit_label: v.unitLabel,
+          cost_price: parseFloat(v.costPrice) || 0,
           unit_price: parseFloat(v.unitPrice) || 0,
           sku: v.sku.trim() || null,
           barcode: v.barcode.trim() || null,
           is_default: v.isDefault
         }))));
       } else {
+        submitData.append('cost_price', formData.costPrice);
         submitData.append('unit_price', formData.unitPrice);
         submitData.append('unit_of_measurement', formData.unitOfMeasurement);
         submitData.append('sku', formData.sku);
       }
 
       await inventoryService.updateProduct(id, submitData);
-      
-      Swal.fire({
-        title: 'Success!',
-        text: 'Product updated successfully',
-        icon: 'success',
-        confirmButtonColor: '#3085d6',
-      }).then(() => {
-        navigate('/inventory');
-      });
+
+      await showSuccess('Success!', 'Product updated successfully');
+      navigate('/inventory');
 
     } catch (err) {
       console.error("Error updating product:", err);
       toast.error("Failed to update product");
+      await showError('Update failed', 'Please check the details and try again.');
     } finally {
       setIsSaving(false);
     }
@@ -273,7 +403,14 @@ export const useEditProduct = () => {
     categories,
     newCategory,
     unitOptions,
+    newUnit,
+    setNewUnit,
+    handleAddUnit,
     variants,
+    addVariantRow,
+    removeVariantRow,
+    disableVariants,
+    canDisableVariants,
     handleChange,
     handleSelectChange,
     handleAddCategory,
@@ -281,8 +418,7 @@ export const useEditProduct = () => {
     handleImageChange,
     handleRemoveImage,
     handleVariantChange,
-    setDefaultVariant,
     handleSubmit,
-    navigate
+    navigate,
   };
 };

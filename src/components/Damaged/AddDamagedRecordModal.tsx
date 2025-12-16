@@ -4,7 +4,7 @@ import { User, Box } from 'lucide-react';
 import FormModal from '../FormModal';
 import { recordDamagedService, Customer, ProductOption, VariantOption } from '../../services/recordDamagedService';
 import { toast } from 'react-toastify';
-import Swal from 'sweetalert2';
+import { showError, showInfo, showSuccess, showWarning } from '../../utils/sweetalert';
 
 interface AddDamagedRecordModalProps {
   isOpen: boolean;
@@ -30,11 +30,10 @@ const AddDamagedRecordModal: React.FC<AddDamagedRecordModalProps> = ({ isOpen, o
     product: null as ProductOption | null,
     variant: null as VariantOption | null,
     quantity: '1',
-    reason: null as { value: string; label: string } | null,
+    reason: '',
     actionTaken: null as { value: string; label: string } | null,
   }), []);
   const [items, setItems] = useState<ReturnType<typeof createEmptyItem>[]>([createEmptyItem()]);
-  const [notes, setNotes] = useState('');
 
   // Reset form when modal opens or tab changes
   useEffect(() => {
@@ -43,7 +42,6 @@ const AddDamagedRecordModal: React.FC<AddDamagedRecordModalProps> = ({ isOpen, o
       // Reset fields
       setSelectedCustomer(null);
       setItems([createEmptyItem()]);
-      setNotes('');
       setProducts([]);
     }
   }, [isOpen]);
@@ -59,7 +57,6 @@ const AddDamagedRecordModal: React.FC<AddDamagedRecordModalProps> = ({ isOpen, o
     // When tab changes, reset relevant fields
     setItems([createEmptyItem()]);
     setProducts([]);
-    setNotes('');
     if (activeTab === 'internal') {
       fetchInternalProducts();
     } else {
@@ -114,21 +111,17 @@ const AddDamagedRecordModal: React.FC<AddDamagedRecordModalProps> = ({ isOpen, o
         const { products: customerProducts, status } = await recordDamagedService.getCustomerProducts(customer);
 
         if (status === 'exhausted') {
-          await Swal.fire({
-            title: 'No Remaining Items',
-            text: 'All purchased items have already been recorded as damaged. You cannot add more for this customer until they purchase again.',
-            icon: 'info',
-            confirmButtonColor: '#4f46e5'
-          });
+          await showInfo(
+            'No Remaining Items',
+            'All purchased items have already been recorded as damaged. You cannot add more for this customer until they purchase again.'
+          );
         }
 
         if (status === 'expired') {
-          await Swal.fire({
-            title: 'Recording Window Closed',
-            text: 'The 2-day limit to record damages for this purchase has expired.',
-            icon: 'warning',
-            confirmButtonColor: '#f59e0b'
-          });
+          await showWarning(
+            'Recording Window Closed',
+            'The 2-day limit to record damages for this purchase has expired.'
+          );
         }
 
         setProducts(customerProducts);
@@ -159,7 +152,7 @@ const AddDamagedRecordModal: React.FC<AddDamagedRecordModalProps> = ({ isOpen, o
     const currentDate = new Date().toISOString().split('T')[0];
 
     for (const item of items) {
-      if (!item.product || !item.reason) {
+      if (!item.product || !item.reason?.trim()) {
         toast.error("Please complete product and reason for all items");
         return;
       }
@@ -190,7 +183,7 @@ const AddDamagedRecordModal: React.FC<AddDamagedRecordModalProps> = ({ isOpen, o
         customer_name: customerName,
         product_name: item.product?.label || '',
         quantity: qtyNum,
-        reason: item.reason?.value || '',
+        reason: item.reason.trim(),
         date: currentDate,
         logged_at: new Date().toISOString(),
         unit_of_measurement: unitLabel,
@@ -202,14 +195,8 @@ const AddDamagedRecordModal: React.FC<AddDamagedRecordModalProps> = ({ isOpen, o
     try {
       setIsSubmitting(true);
       await recordDamagedService.recordDamagedProducts(productData, isAdmin, customerId);
-      
-      Swal.fire({
-        title: 'Success!',
-        text: 'Damaged product record has been added successfully.',
-        icon: 'success',
-        confirmButtonColor: '#4f46e5',
-        confirmButtonText: 'Okay'
-      });
+
+      await showSuccess('Success!', 'Damaged product record has been added successfully.');
 
       onSuccess();
       // Refresh internal products to reflect deducted stock when reopened
@@ -219,26 +206,11 @@ const AddDamagedRecordModal: React.FC<AddDamagedRecordModalProps> = ({ isOpen, o
       onClose();
     } catch (error) {
       console.error("Error submitting record:", error);
-      Swal.fire({
-        title: 'Error!',
-        text: 'Failed to submit record. Please try again.',
-        icon: 'error',
-        confirmButtonColor: '#ef4444',
-        confirmButtonText: 'Close'
-      });
+      await showError('Error!', 'Failed to submit record. Please try again.');
     } finally {
       setIsSubmitting(false);
     }
   };
-
-  const reasonOptions = [
-    { value: 'Damaged from Delivery', label: 'Damaged from Delivery' },
-    { value: 'Defective Product', label: 'Defective Product' },
-    { value: 'Wrong Item', label: 'Wrong Item' },
-    { value: 'Near Expiration', label: 'Near Expiration' },
-    { value: 'Warehouse Damage', label: 'Warehouse Damage' },
-    { value: 'Other', label: 'Other' }
-  ];
 
   const actionTakenOptions = [
     { value: 'Replacement', label: 'Replacement' },
@@ -257,10 +229,24 @@ const AddDamagedRecordModal: React.FC<AddDamagedRecordModalProps> = ({ isOpen, o
     })
   };
 
-  const productOptions = useMemo(() =>
-    products.map((product) => ({ value: product.value, label: product.label, product })),
-    [products]
-  );
+  const productOptions = useMemo(() => {
+    const counts = products.reduce<Record<string, number>>((acc, product) => {
+      const key = (product.label || '').trim().toLowerCase();
+      acc[key] = (acc[key] || 0) + 1;
+      return acc;
+    }, {});
+
+    return products.map((product) => {
+      const key = (product.label || '').trim().toLowerCase();
+      const hasDuplicates = (counts[key] || 0) > 1;
+      const unitIndicator = (product.unit || '').trim();
+      const displayLabel = hasDuplicates && unitIndicator
+        ? `${product.label} • ${unitIndicator}`
+        : product.label;
+
+      return { value: product.value, label: displayLabel, product };
+    });
+  }, [products]);
 
   const getVariantOptions = (product: ProductOption | null | undefined): VariantSelectOption[] => {
     if (!product?.variants || !product.variants.length) return [];
@@ -283,7 +269,7 @@ const AddDamagedRecordModal: React.FC<AddDamagedRecordModalProps> = ({ isOpen, o
         product,
         variant: defaultVariant || null,
         quantity: '1',
-        reason: null,
+        reason: '',
         actionTaken: null,
       };
     }));
@@ -305,7 +291,7 @@ const AddDamagedRecordModal: React.FC<AddDamagedRecordModalProps> = ({ isOpen, o
     }));
   };
 
-  const handleReasonChange = (itemId: string, val: { value: string; label: string } | null) => {
+  const handleReasonChange = (itemId: string, val: string) => {
     setItems((prev) => prev.map((item) => item.id === itemId ? { ...item, reason: val } : item));
   };
 
@@ -411,7 +397,7 @@ const AddDamagedRecordModal: React.FC<AddDamagedRecordModalProps> = ({ isOpen, o
                       <label className="block text-sm font-semibold text-slate-700 mb-1.5">Product Name *</label>
                       <Select
                         options={productOptions}
-                        value={item.product ? { value: item.product.value, label: item.product.label, product: item.product } : null}
+                        value={item.product ? (productOptions.find((opt) => opt.value === item.product?.value) ?? { value: item.product.value, label: item.product.label, product: item.product }) : null}
                         onChange={(val) => handleProductSelect(item.id, val as any)}
                         placeholder={isLoadingProducts ? "Loading products..." : "Search product..."}
                         styles={customSelectStyles}
@@ -470,12 +456,12 @@ const AddDamagedRecordModal: React.FC<AddDamagedRecordModalProps> = ({ isOpen, o
 
                     <div>
                       <label className="block text-sm font-semibold text-slate-700 mb-1.5">Reason *</label>
-                      <Select
-                        options={reasonOptions}
+                      <textarea
                         value={item.reason}
-                        onChange={(val) => handleReasonChange(item.id, val)}
-                        placeholder="Select reason"
-                        styles={customSelectStyles}
+                        onChange={(e) => handleReasonChange(item.id, e.target.value)}
+                        placeholder="Describe the reason..."
+                        maxLength={255}
+                        className="w-full px-3 py-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all h-24 resize-none"
                       />
                     </div>
 
@@ -503,16 +489,6 @@ const AddDamagedRecordModal: React.FC<AddDamagedRecordModalProps> = ({ isOpen, o
             >
               + Add another product
             </button>
-          </div>
-
-          <div>
-            <label className="block text-sm font-semibold text-slate-700 mb-1.5">Notes</label>
-            <textarea
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Additional details about the issue..."
-              className="w-full px-3 py-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all h-24 resize-none"
-            />
           </div>
 
           <div className="flex justify-end gap-3 pt-4 border-t border-slate-100">

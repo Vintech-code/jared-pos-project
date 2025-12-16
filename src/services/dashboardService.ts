@@ -12,8 +12,18 @@ export type ProductRecord = {
   id?: string | number;
   name: string;
   quantity: number;
+  cost_price?: number;
   unit_price: number;
   category?: string;
+  unit_of_measurement?: string;
+  variants?: Array<{
+    id?: string | number;
+    unit_label: string;
+    cost_price?: number;
+    unit_price: number;
+    quantity?: number;
+    is_default?: boolean;
+  }>;
 };
 
 export type DamagedRecord = {
@@ -64,8 +74,20 @@ const normalizeProducts = (products: any[]): ProductRecord[] => {
     id: p.id,
     name: p.name || "",
     quantity: safeNumber(p.quantity),
+    cost_price: safeNumber(p.cost_price),
     unit_price: safeNumber(p.unit_price),
     category: p.category,
+    unit_of_measurement: p.unit_of_measurement,
+    variants: Array.isArray(p.variants)
+      ? p.variants.map((v: any) => ({
+          id: v.id,
+          unit_label: v.unit_label || v.unit || "",
+          cost_price: safeNumber(v.cost_price),
+          unit_price: safeNumber(v.unit_price),
+          quantity: safeNumber(v.quantity),
+          is_default: Boolean(v.is_default),
+        }))
+      : [],
   }));
 };
 

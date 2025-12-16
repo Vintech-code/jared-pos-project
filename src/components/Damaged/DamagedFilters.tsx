@@ -48,20 +48,15 @@ const DamagedFilters: React.FC<Props> = ({
           minWidth="w-40"
         />
 
-        <FilterDropdown
-          value={selectedReason}
-          onChange={onReasonChange}
-          options={[
-            { value: 'all', label: 'All Reasons' },
-            { value: 'Damaged from Delivery', label: 'Damaged from Delivery' },
-            { value: 'Defective Product', label: 'Defective Product' },
-            { value: 'Wrong Item', label: 'Wrong Item' },
-            { value: 'Near Expiration', label: 'Near Expiration' },
-            { value: 'Warehouse Damage', label: 'Warehouse Damage' },
-            { value: 'Other', label: 'Other' },
-          ]}
-          minWidth="w-56"
-        />
+        <div className="relative w-full md:w-56">
+          <input
+            type="text"
+            placeholder="Filter reason..."
+            value={selectedReason === 'all' ? '' : selectedReason}
+            onChange={(e) => onReasonChange(e.target.value.trim() ? e.target.value : 'all')}
+            className="login-input w-full px-4 py-2 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+          />
+        </div>
 
         <FilterDropdown
           value={selectedAction}

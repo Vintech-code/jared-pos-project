@@ -19,7 +19,7 @@ import CustomerAdd from './pages/CustomerInfo/CustomerAdd';
 import { UserProvider } from './contexts/UserContext';
 import { SidebarProvider } from './contexts/SidebarContext';
 import AddProductsToCustomer from './pages/CustomerInfo/AddProductsToCustomer';
-import Dashboard from './pages/Dashboard';
+import Dashboard from './pages/dashboard';
 import ActivityLogs from './pages/ActivityLogs/ActivityLogs';
 
 

@@ -1,7 +1,7 @@
 import React, { useRef, useEffect, memo } from 'react';
 import { Grid, html } from 'gridjs';
 import 'gridjs/dist/theme/mermaid.css';
-import ProfileImages from '../../assets/images/faces/14.jpg';
+import ProfileImages from '../../assets/images/faces/15.jpg';
 
 type Product = {
   product_id?: string;

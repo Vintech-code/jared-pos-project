@@ -10,6 +10,7 @@ export interface DamagedProduct {
   date: string;
   logged_at?: string;
   unit_of_measurement: string;
+  variant_id?: string | null;
   refunded?: boolean;
   refunded_at?: string;
   // Added for UI requirements
@@ -29,6 +30,7 @@ export interface DamagedProductResponse {
   date?: string;
   created_at?: string;
   unit_of_measurement?: string;
+  variant_id?: string | number | null;
   refunded?: boolean;
   refunded_at?: string;
 }
@@ -57,6 +59,7 @@ class DamagedProductsService {
         date: product.date || product.created_at || "",
         logged_at: (product as any).logged_at || product.created_at || product.date || "",
         unit_of_measurement: product.unit_of_measurement || "",
+        variant_id: product.variant_id !== undefined && product.variant_id !== null ? String(product.variant_id) : null,
         refunded: product.refunded || false,
         refunded_at: product.refunded_at || "",
       }));
@@ -122,9 +125,26 @@ class DamagedProductsService {
    * Filter products by search query
    */
   filterByCustomerName(products: DamagedProduct[], searchQuery: string): DamagedProduct[] {
-    return products.filter((product) =>
-      product.customer_name.toLowerCase().includes(searchQuery.toLowerCase())
-    );
+    const q = (searchQuery || '').trim().toLowerCase();
+    if (!q) return products;
+
+    return products.filter((product) => {
+      const customer = (product.customer_name || '').toLowerCase();
+      const name = (product.product_name || '').toLowerCase();
+      const reason = (product.reason || '').toLowerCase();
+      const action = (product.action_taken || '').toLowerCase();
+      const unit = (product.unit_of_measurement || '').toLowerCase();
+      const sku = (product.sku || '').toLowerCase();
+
+      return (
+        customer.includes(q) ||
+        name.includes(q) ||
+        sku.includes(q) ||
+        reason.includes(q) ||
+        action.includes(q) ||
+        unit.includes(q)
+      );
+    });
   }
 
   /**

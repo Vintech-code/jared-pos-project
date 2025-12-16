@@ -327,7 +327,7 @@ class RecordDamagedService {
           }
 
           return {
-            value: product.product_name,
+            value: `${product.product_name}__${String((matchingVariant?.unit || matchingVariant?.label || product.unit || 'pcs')).toLowerCase()}`,
             label: product.product_name,
             unit: matchingVariant?.unit || matchingVariant?.label || product.unit,
             maxQuantity: remaining,
@@ -356,7 +356,7 @@ class RecordDamagedService {
           const remaining = Math.max(purchasedQty - alreadyDamaged, 0);
           if (remaining <= 0) return null;
           return {
-            value: product.product_name,
+            value: `${product.product_name}__${String((product.unit || 'pcs')).toLowerCase()}`,
             label: product.product_name,
             unit: product.unit,
             maxQuantity: remaining,

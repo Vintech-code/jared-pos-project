@@ -21,6 +21,9 @@ interface DashboardData {
     total_sales: number;
     today_sales: number;
     month_sales: number;
+    total_profit: number;
+    today_profit: number;
+    month_profit: number;
     today_orders: number;
     month_orders: number;
     daily_trend: { value: number; direction: string };
@@ -138,12 +141,30 @@ const Dashboard = () => {
     // Create product lookup map
     const productMap = new Map(products.map((p: any) => [p.name, p]));
 
+    const resolvePricing = (product: any | undefined, unitLabel?: string | null) => {
+      if (!product) return { sell: 0, cost: 0 };
+
+      const variants = Array.isArray(product.variants) ? product.variants : [];
+      const byUnit = unitLabel ? variants.find((v: any) => v.unit_label === unitLabel) : undefined;
+      const fallback =
+        byUnit ||
+        variants.find((v: any) => Boolean(v.is_default)) ||
+        variants[0];
+
+      const sell = parseFloat((fallback?.unit_price ?? product.unit_price ?? 0) as any) || 0;
+      const cost = parseFloat((fallback?.cost_price ?? product.cost_price ?? 0) as any) || 0;
+      return { sell, cost };
+    };
+
     // Calculate sales metrics
     let totalSales = 0;
     let todaySales = 0;
     let yesterdaySales = 0;
     let monthSales = 0;
     let lastMonthSales = 0;
+    let totalProfit = 0;
+    let todayProfit = 0;
+    let monthProfit = 0;
     let todayOrders = 0;
     let monthOrders = 0;
     const productSalesMap = new Map();
@@ -158,11 +179,14 @@ const Dashboard = () => {
         // Use product's own purchase date, fallback to customer.purchase_date if missing
         const prodPurchaseDate = cp.purchase_date ? new Date(cp.purchase_date) : new Date(customer.purchase_date);
         const product = productMap.get(cp.product_name);
+        const unitLabel = cp.unit || cp.unit_of_measurement || product?.unit_of_measurement;
+        const pricing = resolvePricing(product, unitLabel);
         const quantity = parseFloat(cp.quantity || 0);
-        const unitPrice = product ? parseFloat(product.unit_price || 0) : 0;
-        const revenue = quantity * unitPrice;
+        const revenue = quantity * pricing.sell;
+        const profit = quantity * (pricing.sell - pricing.cost);
 
         totalSales += revenue;
+        totalProfit += profit;
 
         const categoryKey = product?.category || 'Uncategorized';
         if (!categorySalesMap.has(categoryKey)) {
@@ -180,6 +204,7 @@ const Dashboard = () => {
 
         if (isSameDay(prodPurchaseDate, today)) {
           todaySales += revenue;
+          todayProfit += profit;
           todayOrders++;
         }
         if (isSameDay(prodPurchaseDate, yesterday)) {
@@ -187,6 +212,7 @@ const Dashboard = () => {
         }
         if (prodPurchaseDate >= monthStart) {
           monthSales += revenue;
+          monthProfit += profit;
           monthOrders++;
         }
         if (prodPurchaseDate >= lastMonthStart && prodPurchaseDate <= lastMonthEnd) {
@@ -250,8 +276,9 @@ const Dashboard = () => {
     damagedProducts.forEach((damaged: any) => {
       const quantity = parseInt(damaged.quantity || 0);
       const product = productMap.get(damaged.product_name);
-      const unitPrice = product ? parseFloat(product.unit_price || 0) : 0;
-      const loss = quantity * unitPrice;
+      const unitLabel = damaged.unit_of_measurement || product?.unit_of_measurement;
+      const pricing = resolvePricing(product, unitLabel);
+      const loss = quantity * pricing.sell;
 
       totalDamaged += quantity;
       totalLoss += loss;
@@ -320,8 +347,9 @@ const Dashboard = () => {
         customerProducts.forEach((cp: any) => {
           const product = productMap.get(cp.product_name);
           const quantity = parseFloat(cp.quantity || 0);
-          const unitPrice = product ? parseFloat(product.unit_price || 0) : 0;
-          totalAmount += quantity * unitPrice;
+          const unitLabel = cp.unit || cp.unit_of_measurement || product?.unit_of_measurement;
+          const pricing = resolvePricing(product, unitLabel);
+          totalAmount += quantity * pricing.sell;
         });
 
         const purchaseDate = new Date(customer.purchase_date);
@@ -488,6 +516,9 @@ const Dashboard = () => {
         total_sales: Math.round(totalSales * 100) / 100,
         today_sales: Math.round(todaySales * 100) / 100,
         month_sales: Math.round(monthSales * 100) / 100,
+        total_profit: Math.round(totalProfit * 100) / 100,
+        today_profit: Math.round(todayProfit * 100) / 100,
+        month_profit: Math.round(monthProfit * 100) / 100,
         today_orders: todayOrders,
         month_orders: monthOrders,
         daily_trend: dailyTrend,
@@ -587,7 +618,7 @@ const Dashboard = () => {
                 style={{ width: `${progress}%` }}
               ></div>
             </div>
-            <span className="font-medium">{progress}% Health</span>
+            <span className="font-medium">{progress}% Stock Health</span>
           </div>
         )}
         {footer && <div className="mt-4 flex items-center gap-2 flex-wrap">{footer}</div>}
@@ -686,7 +717,7 @@ const Dashboard = () => {
               )
             },
             {
-              title: "Total Products",
+              title: "Products In Stock",
               value: dashboardData.inventory.total_products.toLocaleString(),
               icon: <Package className="w-6 h-6" />,
               iconBg: "bg-purple-500",
@@ -698,14 +729,13 @@ const Dashboard = () => {
               progress: dashboardData.inventory.stock_health
             },
             {
-              title: "Total Orders",
-              value: dashboardData.sales.month_orders.toLocaleString(),
+              title: "Profit",
+              value: `₱${dashboardData.sales.month_profit.toLocaleString('en-US', { minimumFractionDigits: 2 })}`,
               icon: <ShoppingCart className="w-6 h-6" />,
               iconBg: "bg-pink-500",
               footer: (
                 <>
-                  <span className="text-xs font-semibold px-2 py-1 rounded-full bg-gray-100 text-gray-600">{dashboardData.sales.today_orders} Today</span>
-                  <span className="text-sm text-gray-500">Avg: ₱{dashboardData.sales.average_order_value.toLocaleString('en-US', { minimumFractionDigits: 0 })}</span>
+                  <span className="text-sm text-gray-500">Today: ₱{dashboardData.sales.today_profit.toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
                 </>
               )
             },

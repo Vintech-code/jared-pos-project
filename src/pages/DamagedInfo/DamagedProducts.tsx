@@ -1,6 +1,5 @@
 import React, { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { Plus, RefreshCw } from "lucide-react";
-import Swal from "sweetalert2";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import Breadcrumb from "../../components/breadcrumbs";
@@ -11,6 +10,7 @@ import { DamagedProduct, damagedProductsService } from "../../services/damagedPr
 import { useDamagedProducts } from "../../hooks/useDamagedProducts";
 import { useDamagedRecordFilters } from "../../hooks/useDamagedRecordFilters";
 import Pagination from "../../components/Inventory/Pagination";
+import { showDeleteConfirm } from "../../utils/sweetalert";
 
 const DamagedStatsCards = lazy(() => import("../../components/Damaged/DamagedStatsCards"));
 const DamagedFilters = lazy(() => import("../../components/Damaged/DamagedFilters"));
@@ -122,17 +122,8 @@ const DamagedProducts: React.FC = () => {
 	};
 
 	const handleDelete = async (id: string) => {
-		const confirmation = await Swal.fire({
-			title: "Delete record?",
-			text: "This action cannot be undone.",
-			icon: "warning",
-			showCancelButton: true,
-			confirmButtonColor: "#ef4444",
-			cancelButtonColor: "#94a3b8",
-			confirmButtonText: "Delete",
-		});
-
-		if (!confirmation.isConfirmed) return;
+		const confirmed = await showDeleteConfirm("Delete record?", "This action cannot be undone.", "Delete");
+		if (!confirmed) return;
 
 		try {
 			await damagedProductsService.deleteDamagedProduct(id);
@@ -140,7 +131,12 @@ const DamagedProducts: React.FC = () => {
 			await refresh();
 		} catch (error: any) {
 			console.error("Error deleting record:", error);
-			toast.error(error?.message || "Failed to delete record.");
+			const message =
+				error?.response?.data?.message ||
+				error?.response?.data?.error ||
+				error?.message ||
+				"Failed to delete record.";
+			toast.error(message);
 		}
 	};
 

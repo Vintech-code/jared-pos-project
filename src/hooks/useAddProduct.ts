@@ -3,11 +3,12 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import Swal from 'sweetalert2';
 import { addProductService, ProductFormData, VariantPayload } from '../services/addProductService';
-import { showConfirm, showError } from '../utils/sweetalert';
+import { showConfirm, showError, showSuccessChoice } from '../utils/sweetalert';
 
 interface ProductForm {
   name: string;
   sku: string;
+  costPrice: string;
   unitPrice: string;
   quantity: string;
   unitOfMeasurement: string;
@@ -18,6 +19,7 @@ interface ProductForm {
 interface VariantForm {
   tempId: string;
   unitLabel: string;
+  costPrice: string;
   unitPrice: string;
   quantity: string;
   conversionFactor: string;
@@ -29,6 +31,7 @@ interface VariantForm {
 const buildVariantFromBase = (form: ProductForm, isDefault = true): VariantForm => ({
   tempId: `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
   unitLabel: form.unitOfMeasurement,
+  costPrice: form.costPrice,
   unitPrice: form.unitPrice,
   quantity: form.quantity,
   conversionFactor: '1',
@@ -40,6 +43,7 @@ const buildVariantFromBase = (form: ProductForm, isDefault = true): VariantForm 
 const emptyVariant = (): VariantForm => ({
   tempId: `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
   unitLabel: '',
+  costPrice: '',
   unitPrice: '',
   quantity: '',
   conversionFactor: '1',
@@ -48,12 +52,16 @@ const emptyVariant = (): VariantForm => ({
   isDefault: false,
 });
 
+const normalizeVariants = (items: VariantForm[]): VariantForm[] =>
+  items.map((variant, index) => ({ ...variant, isDefault: index === 0 }));
+
 export const useAddProduct = () => {
   const navigate = useNavigate();
   
   const [formData, setFormData] = useState<ProductForm>({
     name: '',
     sku: '',
+    costPrice: '',
     unitPrice: '',
     quantity: '',
     unitOfMeasurement: '',
@@ -68,11 +76,12 @@ export const useAddProduct = () => {
   const [variants, setVariants] = useState<VariantForm[]>([]);
   const [categories, setCategories] = useState<string[]>(addProductService.getCategories());
   const [newCategory, setNewCategory] = useState('');
+  const [units, setUnits] = useState<string[]>(addProductService.getMeasurementUnits());
+  const [newUnit, setNewUnit] = useState('');
 
   // Get options for dropdowns
-  const measurementUnits = addProductService.getMeasurementUnits();
   const categoryOptions = categories.map(cat => ({ label: cat, value: cat }));
-  const unitOptions = measurementUnits.map(unit => ({ label: unit, value: unit }));
+  const unitOptions = units.map(unit => ({ label: unit, value: unit }));
 
   // Handle form field changes
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -97,12 +106,24 @@ export const useAddProduct = () => {
     toast.success('Category added');
   };
 
+  const handleAddUnit = () => {
+    if (!newUnit.trim()) {
+      toast.error('Unit of measure is required');
+      return;
+    }
+    const updated = addProductService.addMeasurementUnit(newUnit);
+    setUnits(updated);
+    setFormData(prev => ({ ...prev, unitOfMeasurement: newUnit.trim() }));
+    setNewUnit('');
+    toast.success('Unit added');
+  };
+
   const addVariantRow = (variant?: VariantForm) => {
     setVariants(prev => {
       if (prev.length === 0 && !variant) {
-        return [buildVariantFromBase(formData, true)];
+        return normalizeVariants([buildVariantFromBase(formData, true)]);
       }
-      return [...prev, variant ?? emptyVariant()];
+      return normalizeVariants([...prev, variant ?? emptyVariant()]);
     });
   };
 
@@ -112,28 +133,16 @@ export const useAddProduct = () => {
       if (!filtered.length) {
         return [];
       }
-      if (!filtered.some(v => v.isDefault)) {
-        filtered[0].isDefault = true;
-      }
-      return filtered;
+      return normalizeVariants(filtered);
     });
   };
 
   const handleVariantChange = (tempId: string, field: keyof VariantForm, value: string | boolean) => {
     setVariants(prev => prev.map(variant => {
       if (variant.tempId !== tempId) return variant;
-      if (field === 'isDefault' && typeof value === 'boolean') {
-        return { ...variant, isDefault: value };
-      }
+      if (field === 'isDefault') return variant;
       return { ...variant, [field]: value } as VariantForm;
     }));
-  };
-
-  const setDefaultVariant = (tempId: string) => {
-    setVariants(prev => prev.map(variant => ({
-      ...variant,
-      isDefault: variant.tempId === tempId,
-    })));
   };
 
   const disableVariants = () => setVariants([]);
@@ -178,8 +187,12 @@ export const useAddProduct = () => {
         setError('Category is required');
         return false;
       }
+      if (isNaN(Number(formData.costPrice)) || Number(formData.costPrice) < 0) {
+        setError('Cost price must be a non-negative number');
+        return false;
+      }
       if (isNaN(Number(formData.unitPrice)) || Number(formData.unitPrice) <= 0) {
-        setError('Unit price must be a positive number');
+        setError('Selling price must be a positive number');
         return false;
       }
       if (isNaN(Number(formData.quantity)) || Number(formData.quantity) < 0) {
@@ -195,17 +208,17 @@ export const useAddProduct = () => {
         setError('Category is required');
         return false;
       }
-      if (!variants.some(variant => variant.isDefault)) {
-        setError('Set one variant as the default option');
-        return false;
-      }
       for (const variant of variants) {
         if (!variant.unitLabel.trim()) {
           setError('Each variant needs a unit label');
           return false;
         }
+        if (isNaN(Number(variant.costPrice)) || Number(variant.costPrice) < 0) {
+          setError('Variant cost prices must be non-negative numbers');
+          return false;
+        }
         if (isNaN(Number(variant.unitPrice)) || Number(variant.unitPrice) <= 0) {
-          setError('Variant prices must be positive numbers');
+          setError('Variant selling prices must be positive numbers');
           return false;
         }
         if (isNaN(Number(variant.quantity)) || Number(variant.quantity) < 0) {
@@ -226,6 +239,7 @@ export const useAddProduct = () => {
     setFormData({
       name: '',
       sku: '',
+      costPrice: '',
       unitPrice: '',
       quantity: '',
       unitOfMeasurement: '',
@@ -260,19 +274,25 @@ export const useAddProduct = () => {
         ? variants.map((variant) => ({
             sku: variant.sku || null,
             unit_label: variant.unitLabel,
+            cost_price: parseFloat(variant.costPrice || '0'),
             unit_price: parseFloat(variant.unitPrice),
             quantity: parseInt(variant.quantity || '0', 10),
             conversion_factor: variant.conversionFactor ? parseFloat(variant.conversionFactor) : 1,
             barcode: variant.barcode || null,
-            is_default: variant.isDefault,
+            is_default: false,
           }))
         : undefined;
 
-      const defaultVariant = variantPayloads?.find((variant) => variant.is_default) ?? variantPayloads?.[0];
+      if (variantPayloads?.length) {
+        variantPayloads[0].is_default = true;
+      }
+
+      const defaultVariant = variantPayloads?.[0];
 
       const productData: ProductFormData = {
         name: formData.name,
         sku: formData.sku,
+        cost_price: defaultVariant ? defaultVariant.cost_price : parseFloat(formData.costPrice || '0'),
         unit_price: defaultVariant ? defaultVariant.unit_price : parseFloat(formData.unitPrice),
         quantity: defaultVariant ? defaultVariant.quantity : parseInt(formData.quantity),
         unit_of_measurement: defaultVariant ? defaultVariant.unit_label : formData.unitOfMeasurement,
@@ -286,21 +306,12 @@ export const useAddProduct = () => {
 
       toast.success("Product added successfully!");
 
-      const result = await Swal.fire({
-        icon: 'success',
-        title: '<span class="text-3xl font-bold text-green-600">Success!</span>',
-        html: '<p class="text-lg text-gray-700">Product has been added to inventory</p>',
-        showCancelButton: true,
-        confirmButtonText: 'View Inventory',
-        cancelButtonText: 'Add Another',
-        customClass: {
-          popup: 'rounded-2xl shadow-2xl border-2 border-green-500',
-          confirmButton: 'btn-construction px-8 py-3 text-lg font-semibold rounded-xl shadow-construction hover:scale-105 transition-transform',
-          cancelButton: 'px-8 py-3 text-lg font-semibold rounded-xl bg-green-500 hover:bg-green-600 text-white transition-all',
-          actions: 'gap-4',
-        },
-        buttonsStyling: false,
-      });
+      const result = await showSuccessChoice(
+        'Success!',
+        'Product has been added to inventory',
+        'View Inventory',
+        'Add Another'
+      );
 
       if (result.isConfirmed) {
         navigate('/inventory');
@@ -333,18 +344,20 @@ export const useAddProduct = () => {
     categoryOptions,
     categories,
     newCategory,
+    newUnit,
     unitOptions,
     variants,
     handleChange,
     handleSelectChange,
     handleAddCategory,
+    handleAddUnit,
     setNewCategory,
+    setNewUnit,
     handleImageChange,
     handleRemoveImage,
     addVariantRow,
     removeVariantRow,
     handleVariantChange,
-    setDefaultVariant,
     disableVariants,
     handleSubmit,
     navigate

@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import Select from 'react-select';
 import FormModal from '../FormModal';
 import { DamagedProduct, damagedProductsService } from '../../services/damagedProductsService';
-import Swal from 'sweetalert2';
+import { showError, showSuccess } from '../../utils/sweetalert';
 
 interface EditDamagedRecordModalProps {
   isOpen: boolean;
@@ -12,15 +12,6 @@ interface EditDamagedRecordModalProps {
 }
 
 type Option = { value: string; label: string };
-
-const reasonOptions: Option[] = [
-  { value: 'Damaged from Delivery', label: 'Damaged from Delivery' },
-  { value: 'Defective Product', label: 'Defective Product' },
-  { value: 'Wrong Item', label: 'Wrong Item' },
-  { value: 'Near Expiration', label: 'Near Expiration' },
-  { value: 'Warehouse Damage', label: 'Warehouse Damage' },
-  { value: 'Other', label: 'Other' },
-];
 
 const actionOptions: Option[] = [
   { value: 'Replacement', label: 'Replacement' },
@@ -41,7 +32,7 @@ const customSelectStyles = {
 
 const EditDamagedRecordModal: React.FC<EditDamagedRecordModalProps> = ({ isOpen, record, onClose, onSuccess }) => {
   const [quantity, setQuantity] = useState('');
-  const [reason, setReason] = useState<Option | null>(null);
+  const [reason, setReason] = useState('');
   const [actionTaken, setActionTaken] = useState<Option | null>(null);
   const [date, setDate] = useState('');
   const [unit, setUnit] = useState('');
@@ -55,8 +46,7 @@ const EditDamagedRecordModal: React.FC<EditDamagedRecordModalProps> = ({ isOpen,
   useEffect(() => {
     if (isOpen && record) {
       setQuantity(record.quantity || '1');
-      const matchedReason = reasonOptions.find(opt => opt.value === record.reason) || null;
-      setReason(matchedReason);
+      setReason(record.reason || '');
       const matchedAction = record.action_taken
         ? actionOptions.find(opt => opt.value === record.action_taken) || { value: record.action_taken, label: record.action_taken }
         : null;
@@ -66,7 +56,7 @@ const EditDamagedRecordModal: React.FC<EditDamagedRecordModalProps> = ({ isOpen,
       setUnit(record.unit_of_measurement || 'pcs');
     } else {
       setQuantity('');
-      setReason(null);
+      setReason('');
       setActionTaken(null);
       setDate('');
       setUnit('');
@@ -81,17 +71,17 @@ const EditDamagedRecordModal: React.FC<EditDamagedRecordModalProps> = ({ isOpen,
     e.preventDefault();
 
     if (!quantity || Number(quantity) <= 0) {
-      Swal.fire('Invalid quantity', 'Please enter a quantity greater than zero.', 'error');
+      await showError('Invalid quantity', 'Please enter a quantity greater than zero.');
       return;
     }
 
-    if (!reason) {
-      Swal.fire('Reason required', 'Please select a reason for this record.', 'error');
+    if (!reason.trim()) {
+      await showError('Reason required', 'Please enter a reason for this record.');
       return;
     }
 
     if (isCustomerIssue && !actionTaken) {
-      Swal.fire('Action required', 'Please select an action taken for customer issues.', 'error');
+      await showError('Action required', 'Please select an action taken for customer issues.');
       return;
     }
 
@@ -99,7 +89,7 @@ const EditDamagedRecordModal: React.FC<EditDamagedRecordModalProps> = ({ isOpen,
       setIsSubmitting(true);
       const payload: Partial<DamagedProduct> = {
         quantity: quantity.toString(),
-        reason: reason.value,
+        reason: reason.trim(),
         unit_of_measurement: unit || record.unit_of_measurement,
         action_taken: actionTaken?.value || null,
       };
@@ -110,18 +100,18 @@ const EditDamagedRecordModal: React.FC<EditDamagedRecordModalProps> = ({ isOpen,
 
       await damagedProductsService.updateDamagedProduct(record.id!, payload);
 
-      await Swal.fire({
-        title: 'Updated!',
-        text: 'Damaged product record has been updated successfully.',
-        icon: 'success',
-        confirmButtonColor: '#4f46e5',
-      });
+      await showSuccess('Updated!', 'Damaged product record has been updated successfully.');
 
       onSuccess();
       onClose();
     } catch (error: any) {
       console.error('Error updating record:', error);
-      Swal.fire('Error', error?.message || 'Failed to update record. Please try again.', 'error');
+      const message =
+        error?.response?.data?.message ||
+        error?.response?.data?.error ||
+        error?.message ||
+        'Failed to update record. Please try again.';
+      await showError('Error', message);
     } finally {
       setIsSubmitting(false);
     }
@@ -170,12 +160,12 @@ const EditDamagedRecordModal: React.FC<EditDamagedRecordModalProps> = ({ isOpen,
 
         <div>
           <label className="block text-sm font-semibold text-slate-700 mb-1.5">Reason *</label>
-          <Select
-            options={reasonOptions}
+          <textarea
             value={reason}
-            onChange={(val) => setReason(val)}
-            placeholder="Select reason"
-            styles={customSelectStyles}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder="Describe the reason..."
+            maxLength={255}
+            className="w-full px-3 py-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all h-24 resize-none"
           />
         </div>
 

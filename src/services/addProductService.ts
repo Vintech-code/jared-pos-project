@@ -3,6 +3,7 @@ import API from '../api';
 export interface VariantPayload {
   sku?: string | null;
   unit_label: string;
+  cost_price: number;
   unit_price: number;
   quantity: number;
   conversion_factor?: number;
@@ -13,6 +14,7 @@ export interface VariantPayload {
 export interface ProductFormData {
   name: string;
   sku: string;
+  cost_price: number;
   unit_price: number;
   quantity: number;
   unit_of_measurement: string;
@@ -25,6 +27,7 @@ export interface ProductResponse {
   id: string;
   name: string;
   sku: string;
+  cost_price: number;
   unit_price: number;
   quantity: number;
   unit_of_measurement: string;
@@ -33,6 +36,15 @@ export interface ProductResponse {
 }
 
 const CATEGORY_KEY = 'customCategories';
+const UNIT_KEY = 'customMeasurementUnits';
+
+const DEFAULT_MEASUREMENT_UNITS: string[] = [
+  'Piece', 'Box', 'Pack', 'Kilogram', 'Gram', 'Liter', 'Milliliter',
+  'Meter', 'Centimeter', 'Square Meter', 'Cubic Meter', 'Set',
+  'Bag (kg or lb)', 'Cubic Yard', 'Ton', 'Roll (meter/foot)', 'Sheet (4x8 ft)',
+  'Board Foot', 'Length (Meter, Foot)', 'Piece (length in meters/feet)', 'per 25kg bag', 'kg',
+  'Box (sq.m coverage)', 'Tube', 'Cartridge', 'Liter (gallon)', 'Box (piece)', 'Roll', 'Sack', 'Bundle'
+];
 
 class AddProductService {
   /**
@@ -87,13 +99,45 @@ class AddProductService {
     * Get measurement units
    */
   getMeasurementUnits(): string[] {
-    return [
-      'Piece', 'Box', 'Pack', 'Kilogram', 'Gram', 'Liter', 'Milliliter',
-      'Meter', 'Centimeter', 'Square Meter', 'Cubic Meter', 'Set',
-      'Bag (kg or lb)', 'Cubic Yard', 'Ton', 'Roll (meter/foot)', 'Sheet (4x8 ft)',
-      'Board Foot', 'Length (Meter, Foot)', 'Piece (length in meters/feet)', 'per 25kg bag', 'kg',
-      'Box (sq.m coverage)', 'Tube', 'Cartridge', 'Liter (gallon)', 'Box (piece)', 'Roll', 'Sack', 'Bundle'
-    ].sort();
+    const base = DEFAULT_MEASUREMENT_UNITS;
+
+    if (typeof window === 'undefined') {
+      return [...new Set(base)].sort();
+    }
+
+    try {
+      const stored = localStorage.getItem(UNIT_KEY);
+      const parsed = stored ? JSON.parse(stored) : [];
+      const custom = Array.isArray(parsed) ? parsed : [];
+      return [...new Set([...base, ...custom])].sort();
+    } catch (err) {
+      console.warn('Failed to read units from storage', err);
+      return [...new Set(base)].sort();
+    }
+  }
+
+  /**
+   * Add a new measurement unit and persist it locally
+   */
+  addMeasurementUnit(name: string): string[] {
+    if (typeof window === 'undefined') return this.getMeasurementUnits();
+    const trimmed = name.trim();
+    if (!trimmed) return this.getMeasurementUnits();
+
+    try {
+      const stored = localStorage.getItem(UNIT_KEY);
+      const parsed = stored ? JSON.parse(stored) : [];
+      const currentCustom = Array.isArray(parsed) ? parsed : [];
+
+      if (!this.getMeasurementUnits().includes(trimmed)) {
+        const updatedCustom = [...currentCustom, trimmed].sort();
+        localStorage.setItem(UNIT_KEY, JSON.stringify(updatedCustom));
+      }
+    } catch (err) {
+      console.warn('Failed to save unit to storage', err);
+    }
+
+    return this.getMeasurementUnits();
   }
 
   /**

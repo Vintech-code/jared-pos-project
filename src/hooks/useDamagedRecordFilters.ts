@@ -58,6 +58,7 @@ const getActionBadgeClasses = (action: string) => {
       return 'bg-amber-50 text-amber-700';
     case 'Expiring Soon':
       return 'bg-yellow-50 text-yellow-700';
+    case 'Written-off':
     case 'Written Off':
       return 'bg-rose-50 text-rose-700';
     case 'Replacement':
@@ -73,11 +74,8 @@ const getActionBadgeClasses = (action: string) => {
 
 const deriveActionTaken = (product: DamagedProduct, isInternal: boolean): string => {
   const reason = (product.reason || '').toLowerCase();
+  if (isInternal) return 'Written-off';
   if (reason.includes('other')) return 'N/A';
-  if (isInternal) {
-    const internalAction = getInternalActionLabel(product.reason);
-    if (internalAction) return internalAction;
-  }
   return product.action_taken || 'N/A';
 };
 
@@ -98,6 +96,7 @@ export const useDamagedRecordFilters = ({
   }, [inventorySnapshot]);
 
   const searchQueryLower = useMemo(() => searchQuery.toLowerCase(), [searchQuery]);
+  const selectedReasonLower = useMemo(() => selectedReason.toLowerCase(), [selectedReason]);
 
   const filteredProducts = useMemo(() => {
     return records.filter((product) => {
@@ -119,12 +118,15 @@ export const useDamagedRecordFilters = ({
       const matchesType =
         selectedType === 'all' ? true : selectedType === 'admin' ? isInternal : !isInternal;
 
-      const matchesReason = selectedReason === 'all' || product.reason === selectedReason;
+      const matchesReason =
+        selectedReason === 'all'
+          ? true
+          : (product.reason || '').toLowerCase().includes(selectedReasonLower);
       const matchesAction = selectedAction === 'all' || derivedAction === selectedAction;
 
       return matchesSearch && matchesType && matchesReason && matchesAction;
     });
-  }, [records, inventoryIndex, searchQueryLower, selectedType, selectedReason, selectedAction]);
+  }, [records, inventoryIndex, searchQueryLower, selectedType, selectedReason, selectedReasonLower, selectedAction]);
 
   const recordsView: DamagedRecordView[] = useMemo(
     () =>

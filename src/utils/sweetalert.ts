@@ -106,6 +106,30 @@ export const showSuccess = (title: string, message?: string) => {
 };
 
 /**
+ * Success Alert with two actions (confirm + cancel)
+ * Returns the SweetAlert2 result so callers can branch on isConfirmed / dismiss.
+ */
+export const showSuccessChoice = (
+  title: string,
+  message: string,
+  confirmText: string,
+  cancelText: string
+) => {
+  return swalBase.fire({
+    icon: 'success',
+    title,
+    text: message,
+    showCancelButton: true,
+    confirmButtonText: confirmText,
+    cancelButtonText: cancelText,
+    customClass: {
+      ...baseCustomClass,
+      icon: 'border-4 border-green-500',
+    },
+  });
+};
+
+/**
  * Error Alert - Red themed
  */
 export const showError = (title: string, message?: string) => {
