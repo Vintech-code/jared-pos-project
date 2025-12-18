@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { toast } from 'react-toastify';
 import { useNavigate } from 'react-router-dom';
 import inventoryService, { Product, ProductVariant } from '../services/inventoryService';
+import { addProductService } from '../services/addProductService';
 
 interface LoadingStates {
   receive: { [key: string]: boolean };
@@ -128,6 +129,12 @@ export const useInventory = () => {
 
   useEffect(() => {
     fetchProducts(false);
+  }, [fetchProducts]);
+
+  useEffect(() => {
+    const handler = () => fetchProducts(true);
+    window.addEventListener('inventoryUpdate', handler as EventListener);
+    return () => window.removeEventListener('inventoryUpdate', handler as EventListener);
   }, [fetchProducts]);
 
   // Reset to page 1 when filters change
@@ -398,12 +405,24 @@ export const useInventory = () => {
   const startIndex = (currentPage - 1) * pageSize;
   const visibleItems = useMemo(() => filteredByHidden.slice(startIndex, startIndex + pageSize), [filteredByHidden, startIndex]);
 
-  const categories: string[] = useMemo(() => [
-    "All",
-    ...Array.from(new Set(
-      inventoryItems.map(item => item.category).filter((cat): cat is string => Boolean(cat))
-    ))
-  ], [inventoryItems]);
+  const categories: string[] = useMemo(() => {
+    const inventoryCategories = inventoryItems
+      .map((item) => item.category)
+      .filter((cat): cat is string => Boolean(cat && cat.trim()));
+
+    // Include categories created in the Add Product page (stored locally)
+    const customCategories = addProductService
+      .getCategories()
+      .map((cat) => cat.trim())
+      .filter(Boolean);
+
+    return [
+      'All',
+      ...Array.from(new Set([...inventoryCategories, ...customCategories])).sort((a, b) =>
+        a.localeCompare(b)
+      ),
+    ];
+  }, [inventoryItems]);
 
   const totalProducts = useMemo(() => filteredByHidden.length, [filteredByHidden.length]);
   const outOfStock = useMemo(() => filteredByHidden.filter(item => item.quantity === 0).length, [filteredByHidden]);

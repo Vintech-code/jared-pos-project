@@ -23,6 +23,7 @@ export type ProductRecord = {
     unit_price: number;
     quantity?: number;
     is_default?: boolean;
+    hidden?: boolean;
   }>;
 };
 
@@ -86,6 +87,7 @@ const normalizeProducts = (products: any[]): ProductRecord[] => {
           unit_price: safeNumber(v.unit_price),
           quantity: safeNumber(v.quantity),
           is_default: Boolean(v.is_default),
+          hidden: Boolean(v.hidden),
         }))
       : [],
   }));

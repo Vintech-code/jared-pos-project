@@ -217,6 +217,20 @@ class DamagedProductsService {
       // Mark the damaged record as refunded using best-effort approaches
       await this.markDamagedAsRefunded(damagedProductId);
 
+      // Invalidate UI caches and notify listeners
+      try {
+        localStorage.removeItem('inventory-cache-v1');
+        localStorage.removeItem('inventory-cache-v2');
+      } catch {
+        /* ignore */
+      }
+      try {
+        window.dispatchEvent(new Event('inventoryUpdate'));
+        window.dispatchEvent(new Event('dashboardUpdate'));
+      } catch {
+        /* ignore */
+      }
+
       return {
         success: true,
         hasStock,

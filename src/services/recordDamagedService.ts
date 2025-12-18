@@ -161,15 +161,39 @@ class RecordDamagedService {
     const promises = items.map((item) => this.postWithRetry('/damaged-products', item));
     await Promise.all(promises);
 
-    // Deduct from inventory for both internal and customer damages
-    const deductPromises = items.map((item) =>
-      this.postWithRetry('/inventory/deduct-from-damage', {
-        product_name: item.product_name,
-        quantity: item.quantity,
-        variant_id: item.variant_id,
-      })
-    );
-    await Promise.all(deductPromises);
+    // Inventory deduction rules:
+    // - Internal/Admin damage: always deduct (stock is physically lost)
+    // - Customer damage: deduct ONLY when action_taken is 'Replacement'
+    const itemsToDeduct = isAdmin
+      ? items
+      : items.filter((item) => (item.action_taken || '').toLowerCase() === 'replacement');
+
+    if (itemsToDeduct.length > 0) {
+      const deductPromises = itemsToDeduct.map((item) =>
+        this.postWithRetry('/inventory/deduct-from-damage', {
+          product_name: item.product_name,
+          quantity: item.quantity,
+          variant_id: item.variant_id,
+        })
+      );
+      await Promise.all(deductPromises);
+    }
+
+    // Invalidate UI caches and notify listeners (Inventory/Dashboard pages)
+    try {
+      localStorage.removeItem('inventory-cache-v1');
+      localStorage.removeItem('inventory-cache-v2');
+    } catch {
+      /* ignore */
+    }
+    try {
+      window.dispatchEvent(new Event('dashboardUpdate'));
+      if (itemsToDeduct.length > 0) {
+        window.dispatchEvent(new Event('inventoryUpdate'));
+      }
+    } catch {
+      /* ignore */
+    }
   }
 
   async validateTotalDamagedQuantity(items: DamagedProductData[], customerId: string): Promise<void> {

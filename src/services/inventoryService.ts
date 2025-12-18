@@ -218,7 +218,7 @@ class InventoryService {
       costPrice: defaultVariant?.costPrice ?? this.parseNumber(item.cost_price),
       unitPrice: defaultVariant?.unitPrice ?? this.parseNumber(item.unit_price),
       unitOfMeasurement: defaultVariant?.unitLabel ?? item.unit_of_measurement,
-      category: item.category,
+      category: typeof item.category === 'string' ? item.category.trim() : undefined,
       updatedAt: item.updated_at ? new Date(item.updated_at).toLocaleDateString() : "",
       hidden: item.hidden,
       imageUrl: this.resolveImageUrl(item.image_url),

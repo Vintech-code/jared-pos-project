@@ -21,6 +21,7 @@ import { SidebarProvider } from './contexts/SidebarContext';
 import AddProductsToCustomer from './pages/CustomerInfo/AddProductsToCustomer';
 import Dashboard from './pages/dashboard';
 import ActivityLogs from './pages/ActivityLogs/ActivityLogs';
+import HomePage from './pages/homepage';
 
 
 createRoot(document.getElementById('root')!).render(
@@ -30,7 +31,8 @@ createRoot(document.getElementById('root')!).render(
       <SidebarProvider>
     {/* <RouteChangeLoader />*/}
       <Routes>
-        <Route path="/" element={<Login />} />
+        <Route path="/" element={<HomePage />} />
+        <Route path="/login" element={<Login />} />
         <Route path="/damageproducts" element={<DamagedProducts />} />
         <Route path="/inventory" element={<Inventory />} />
         <Route path="/inventory/addproduct" element={<AddProduct />} />

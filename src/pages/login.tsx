@@ -137,7 +137,7 @@ const Login: React.FC = () => {
                             className="w-full py-3"
                             isLoading={isLoading}
                         >
-                            {isLoading ? 'Sign in...' : 'Sign in'}
+                            {isLoading ? 'Logging in...' : 'Log in'}
                         </Button>
                     </form>
                 </div>

@@ -304,6 +304,14 @@ export const useAddProduct = () => {
       const response = await addProductService.createProduct(productData);
       await addProductService.sendProductAddedNotification(response.id, formData.name);
 
+      // Ensure Inventory reflects the new product/category immediately
+      try {
+        localStorage.removeItem('inventory-cache-v1');
+        localStorage.removeItem('inventory-cache-v2');
+      } catch {
+        /* ignore */
+      }
+
       toast.success("Product added successfully!");
 
       const result = await showSuccessChoice(

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import dashboardService, { DashboardRaw } from "../services/dashboardService";
 
-const CACHE_KEY = "dashboard-cache-v1";
+const CACHE_KEY = "dashboard-cache-v2";
 const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 
 export type DashboardFilters = {

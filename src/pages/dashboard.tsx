@@ -234,6 +234,47 @@ const Dashboard = () => {
     const dailyTrend = calculateTrend(todaySales, yesterdaySales);
     const monthlyTrend = calculateTrend(monthSales, lastMonthSales);
 
+    const toNumber = (value: any, fallback = 0) => {
+      const n = typeof value === 'number' ? value : parseFloat(value);
+      return Number.isFinite(n) ? n : fallback;
+    };
+
+    // Stock thresholds (must match Inventory status badges)
+    const STOCK_THRESHOLDS = {
+      lowMax: 20,
+      criticalMax: 10,
+    };
+
+    const getStockStatus = (qtyRaw: any) => {
+      const quantity = Math.trunc(toNumber(qtyRaw, 0));
+      if (quantity <= 0) return 'out_of_stock';
+      if (quantity <= STOCK_THRESHOLDS.criticalMax) return 'critical';
+      if (quantity <= STOCK_THRESHOLDS.lowMax) return 'low';
+      return 'in_stock';
+    };
+
+    const getAlertSnapshot = (product: any) => {
+      const baseUnit = product?.unit_of_measurement || 'pcs';
+      const variants = Array.isArray(product?.variants) ? product.variants : [];
+      if (variants.length === 0) {
+        return { quantity: Math.trunc(toNumber(product?.quantity, 0)), unit: baseUnit };
+      }
+
+      // Use the lowest (visible) variant quantity so we alert when any unit runs low.
+      const visibleVariants = variants.filter((v: any) => !v?.hidden);
+      const considered = visibleVariants.length > 0 ? visibleVariants : variants;
+      const minVariant = considered.reduce((min: any, v: any) => {
+        const vQty = toNumber(v?.quantity, 0);
+        const minQty = toNumber(min?.quantity, 0);
+        return vQty < minQty ? v : min;
+      }, considered[0]);
+
+      return {
+        quantity: Math.trunc(toNumber(minVariant?.quantity, 0)),
+        unit: minVariant?.unit_label || minVariant?.unit || baseUnit,
+      };
+    };
+
     // Calculate inventory metrics
     let totalItems = 0;
     let totalValue = 0;
@@ -244,15 +285,17 @@ const Dashboard = () => {
     const categoryMap = new Map();
 
     products.forEach((product: any) => {
-      const quantity = parseInt(product.quantity || 0);
-      const unitPrice = parseFloat(product.unit_price || 0);
+      const quantity = Math.trunc(toNumber(product.quantity, 0));
+      const unitPrice = toNumber(product.unit_price, 0);
       
       totalItems += quantity;
       totalValue += quantity * unitPrice;
 
-      if (quantity >= 50) inStock++;
-      else if (quantity > 10) lowStock++;
-      else if (quantity > 0) criticalStock++;
+      const alertSnapshot = getAlertSnapshot(product);
+      const status = getStockStatus(alertSnapshot.quantity);
+      if (status === 'in_stock') inStock++;
+      else if (status === 'low') lowStock++;
+      else if (status === 'critical') criticalStock++;
       else outOfStock++;
 
       const category = product.category || 'Uncategorized';
@@ -321,18 +364,22 @@ const Dashboard = () => {
 
     // Get low stock alerts
     const lowStockAlerts = products
-      .filter((p: any) => parseInt(p.quantity || 0) <= 10)
-      .sort((a: any, b: any) => parseInt(a.quantity || 0) - parseInt(b.quantity || 0))
-      .slice(0, 10)
       .map((p: any) => {
-        const quantity = parseInt(p.quantity || 0);
+        const snapshot = getAlertSnapshot(p);
+        return { p, quantity: snapshot.quantity, unit: snapshot.unit };
+      })
+      .filter(({ quantity }) => quantity <= STOCK_THRESHOLDS.lowMax)
+      .sort((a, b) => a.quantity - b.quantity)
+      .slice(0, 10)
+      .map(({ p, quantity, unit }) => {
+        const status = getStockStatus(quantity);
         return {
           id: p.id,
           name: p.name,
           quantity,
           category: p.category || 'General',
-          unit: p.unit_of_measurement || 'pcs',
-          severity: quantity === 0 ? 'out_of_stock' : quantity <= 5 ? 'critical' : 'low'
+          unit,
+          severity: status === 'in_stock' ? 'low' : status
         };
       });
 
